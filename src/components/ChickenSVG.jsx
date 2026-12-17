@@ -7,8 +7,8 @@ const HERO_FRAME_BY_MOOD = {
   hop: 'hop',
   happy: 'celebrate',
   celebrate: 'celebrate',
+  scared: 'idle',
   sad: 'dizzy',
-  scared: 'dizzy',
   explode: 'dizzy',
   death: 'dizzy',
 };

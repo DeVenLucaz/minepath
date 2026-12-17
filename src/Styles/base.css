@@ -73,7 +73,7 @@
 }
 
 .mp-sprite--scared {
-  animation: anim-shiver 0.16s infinite;
+  filter: drop-shadow(0 4px 6px rgba(24, 16, 48, 0.45));
 }
 
 .mp-sprite--happy {

@@ -48,6 +48,7 @@ export default function SanctuaryScreen({
   const [equippedPet] = useState(() => gameStore.getEquippedPet());
   const [isGolden, setIsGolden] = useState(() => gameStore.hasGoldenHomeMascot());
   const [bounce, setBounce] = useState(false);
+  const [tappedHappy, setTappedHappy] = useState(false);
   const [hasReadyEggs] = useState(() => {
     const eggs = gameStore.getEggs();
     const now = Date.now();
@@ -55,14 +56,20 @@ export default function SanctuaryScreen({
   });
   const [showHelp, setShowHelp] = useState(false);
   const [dailyStatus] = useState(() => gameStore.getDailyChallenge());
-  const [focus, setFocus] = useState(null);
   const clickTimes = useRef([]);
+  const tapHappyTimerRef = useRef(null);
 
   const handleChickenClick = () => {
     audio.init();
     audio.safeTap();
     setBounce(true);
-    setTimeout(() => setBounce(false), 320);
+    setTappedHappy(true);
+    if (tapHappyTimerRef.current) clearTimeout(tapHappyTimerRef.current);
+    tapHappyTimerRef.current = setTimeout(() => {
+      tapHappyTimerRef.current = null;
+      setTappedHappy(false);
+      setBounce(false);
+    }, 600);
 
     if (isGolden) return;
 
@@ -78,14 +85,10 @@ export default function SanctuaryScreen({
 
   useEffect(() => {
     const bounceT = setInterval(() => setBounce((b) => !b), 1200);
-    const focusT = setInterval(() => {
-      const dirs = ['left', 'right', null, null];
-      setFocus(dirs[Math.floor(Math.random() * dirs.length)]);
-    }, 2600);
 
     return () => {
       clearInterval(bounceT);
-      clearInterval(focusT);
+      if (tapHappyTimerRef.current) clearTimeout(tapHappyTimerRef.current);
     };
   }, []);
 
@@ -133,7 +136,7 @@ export default function SanctuaryScreen({
 
         {/* HERO STAGE */}
         <div
-          className={`home-chicken-wrap ${bounce ? 'bounce-up' : 'bounce-down'} ${isGolden ? 'golden-mascot' : ''}`}
+          className={`home-chicken-wrap ${isGolden ? 'golden-mascot' : ''}`}
           onClick={handleChickenClick}
           role="button"
           tabIndex={0}
@@ -145,18 +148,17 @@ export default function SanctuaryScreen({
           <div className="home-pedestal" aria-hidden="true">
             <Sprite sheet="tiles" frame="meadow" size={146} style={{ opacity: 0.96 }} />
           </div>
-          <div className="home-hero-actors">
+          <div className={`home-hero-actors ${bounce ? 'bounce-up' : 'bounce-down'}`}>
             <ChickenSVG
               skinId={equippedSkin}
               size={132}
-              mood={bounce ? 'happy' : 'normal'}
-              focus={focus}
+              mood={tappedHappy ? 'happy' : 'normal'}
               isGolden={isGolden}
               className="home-chicken-svg"
             />
             {equippedPet && (
               <div className="home-pet-anchor">
-                <PetSVG petId={equippedPet} size={62} mood={bounce ? 'happy' : 'normal'} />
+                <PetSVG petId={equippedPet} size={62} mood={tappedHappy ? 'happy' : 'normal'} />
               </div>
             )}
           </div>

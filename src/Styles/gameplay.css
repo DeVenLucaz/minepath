@@ -325,7 +325,7 @@
 .anim-moving { animation: anim-moving 0.24s ease-out 1 forwards; }
 .anim-death { animation: anim-death 0.65s forwards; }
 .anim-celebrate { animation: anim-celebrate 0.55s ease-out 2; }
-.anim-shiver { animation: anim-shiver 0.16s infinite; }
+.anim-shiver { animation: anim-shiver 0.75s ease-in-out infinite; }
 
 .pet-entity {
   display: flex;
