@@ -1,4 +1,4 @@
-// ─── CHICKEN FEATS — v3 (15 feats) ───────────────────────
+// ─── CHICKEN FEATS — (16 feats) ──────────────────────────
 // reward: seeds given when claimed
 // target: number = counter goal, true = boolean flag
 // icon: emoji shown in badge

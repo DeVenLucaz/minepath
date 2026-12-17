@@ -1,202 +1,273 @@
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useRef, useMemo } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { gameStore } from '../store/gameStore';
 import { audio } from '../audio/engine';
 import ChickenSVG from './ChickenSVG';
 import PetSVG from './PetSVG';
 import HelpModal from './HelpModal';
-import { SettingsIcon, HelpIcon, SeedIcon, PlayIcon, DailyIcon, EndlessIcon, HubIcon, ShopIcon, SkillIcon, FeatIcon } from './Icons';
+import { Sprite, MinePathLogo } from './Sprite';
+import {
+  SettingsIcon,
+  HelpIcon,
+  PlayIcon,
+  DailyIcon,
+  EndlessIcon,
+  HubIcon,
+  ShopIcon,
+  SkillIcon,
+  FeatIcon,
+  CrownIcon,
+} from './Icons';
 
-const STARS = Array.from({ length: 28 }, (_, i) => ({
+const STARS = Array.from({ length: 24 }, (_, i) => ({
   id: i,
   left: `${(i * 37.3 + 11) % 100}%`,
-  top:  `${(i * 53.7 + 7)  % 100}%`,
-  size: `${(i % 4) + 2}px`,
+  top: `${(i * 53.7 + 7) % 100}%`,
+  size: `${(i % 3) + 2}px`,
   delay: `${(i * 0.27) % 3}s`,
-  dur:   `${1.6 + (i % 5) * 0.3}s`,
+  dur: `${1.8 + (i % 5) * 0.3}s`,
 }));
 
-export default function SanctuaryScreen({ onPlay, onEndless, onShop, onLeaderboard, onSettings, onDaily, onAchievements, onSkillTree, onHubUpgrades }) {
-  const [seeds, setSeeds] = useState(gameStore.getSeeds());
-  const [equippedSkin, setEquippedSkin] = useState(gameStore.getEquippedSkin());
-  const [equippedPet, setEquippedPet] = useState(gameStore.getEquippedPet());
-  const [isGolden, setIsGolden] = useState(gameStore.hasGoldenHomeMascot());
+export default function SanctuaryScreen({
+  seedsVersion = 0,
+  onPlay,
+  onEndless,
+  onShop,
+  onLeaderboard,
+  onSettings,
+  onDaily,
+  onAchievements,
+  onSkillTree,
+  onHubUpgrades,
+}) {
+  const seeds = useMemo(() => {
+    void seedsVersion;
+    return gameStore.getSeeds();
+  }, [seedsVersion]);
+  const [equippedSkin] = useState(() => gameStore.getEquippedSkin());
+  const [equippedPet] = useState(() => gameStore.getEquippedPet());
+  const [isGolden, setIsGolden] = useState(() => gameStore.hasGoldenHomeMascot());
   const [bounce, setBounce] = useState(false);
-  const [hasReadyEggs, setHasReadyEggs] = useState(false);
+  const [hasReadyEggs] = useState(() => {
+    const eggs = gameStore.getEggs();
+    const now = Date.now();
+    return eggs.some((e) => e.status === 'ready' || now >= e.hatchTime);
+  });
   const [showHelp, setShowHelp] = useState(false);
-  const [dailyStatus, setDailyStatus] = useState(gameStore.getDailyChallenge());
+  const [dailyStatus] = useState(() => gameStore.getDailyChallenge());
   const [focus, setFocus] = useState(null);
   const clickTimes = useRef([]);
 
   const handleChickenClick = () => {
+    audio.init();
+    audio.safeTap();
+    setBounce(true);
+    setTimeout(() => setBounce(false), 320);
+
     if (isGolden) return;
-    
+
     const now = Date.now();
-    clickTimes.current = [...clickTimes.current.filter(t => now - t < 2000), now];
-    
+    clickTimes.current = [...clickTimes.current.filter((t) => now - t < 2000), now];
+
     if (clickTimes.current.length >= 7) {
       gameStore.unlockGoldenMascot();
       setIsGolden(true);
-      audio.powerupCollect(); // Play a sound for feedback
+      audio.powerupCollect();
     }
   };
 
   useEffect(() => {
-    // Fresh pull on every mount/nav
-    setSeeds(gameStore.getSeeds());
-    setEquippedSkin(gameStore.getEquippedSkin());
-    setEquippedPet(gameStore.getEquippedPet());
-    setIsGolden(gameStore.hasGoldenHomeMascot());
-    setDailyStatus(gameStore.getDailyChallenge());
-    
-    // Check if any eggs are ready for visual feedback
-    const eggs = gameStore.getEggs();
-    const now = Date.now();
-    setHasReadyEggs(eggs.some(e => e.status === 'ready' || now >= e.hatchTime));
-
-    const bounceT = setInterval(() => setBounce(b => !b), 900);
-    const focusT  = setInterval(() => {
+    const bounceT = setInterval(() => setBounce((b) => !b), 1200);
+    const focusT = setInterval(() => {
       const dirs = ['left', 'right', null, null];
       setFocus(dirs[Math.floor(Math.random() * dirs.length)]);
-    }, 2500);
+    }, 2600);
 
-    return () => { clearInterval(bounceT); clearInterval(focusT); };
+    return () => {
+      clearInterval(bounceT);
+      clearInterval(focusT);
+    };
   }, []);
 
   return (
     <div className="sanctuary-screen">
-      <div className="stars-bg">
-        {STARS.map(s => (
-          <div key={s.id} className="star" style={{
-            left: s.left, top: s.top,
-            width: s.size, height: s.size,
-            animationDelay: s.delay,
-            animationDuration: s.dur,
-          }}/>
+      <div className="stars-bg" aria-hidden="true">
+        {STARS.map((s) => (
+          <div
+            key={s.id}
+            className="star"
+            style={{
+              left: s.left,
+              top: s.top,
+              width: s.size,
+              height: s.size,
+              animationDelay: s.delay,
+              animationDuration: s.dur,
+            }}
+          />
         ))}
       </div>
 
       {/* TOP ACTIONS */}
-      <div className="absolute top-4 right-4 z-10 flex gap-2">
-        <button 
-          onClick={onSettings}
-          className="w-11 h-11 bg-white/5 backdrop-blur-md border border-white/10 rounded-xl flex items-center justify-center shadow-lg active:scale-90 transition-transform"
+      <div className="sanctuary-top-actions">
+        <button
+          type="button"
+          onClick={() => setShowHelp(true)}
+          className="sanctuary-icon-btn"
+          aria-label="Help"
         >
-          <SettingsIcon size={20} className="text-secondary" />
+          <HelpIcon size={19} />
+        </button>
+        <button
+          type="button"
+          onClick={onSettings}
+          className="sanctuary-icon-btn"
+          aria-label="Settings"
+        >
+          <SettingsIcon size={19} />
         </button>
       </div>
 
-      <button 
-        onClick={() => setShowHelp(true)}
-        className="fixed bottom-[80px] right-4 w-8 h-8 bg-white/20 backdrop-blur-md border border-white/30 rounded-full flex items-center justify-center text-white font-black text-sm shadow-lg z-[110] active:scale-90 transition-transform"
-      >
-        <HelpIcon size={16} />
-      </button>
-
       <div className="sanctuary-content">
-        {/* LOGO */}
-        <div className="home-logo">
-          {"MINEPATH".split('').map((char, i) => (
-            <span key={i} className="home-logo-letter">{char}</span>
-          ))}
-        </div>
+        <MinePathLogo />
 
-        {/* CHICKEN & PET */}
-        <div 
-          className={`home-chicken-wrap ${bounce ? 'bounce-up' : 'bounce-down'} ${isGolden ? 'golden-mascot' : ''} my-2`}
+        {/* HERO STAGE */}
+        <div
+          className={`home-chicken-wrap ${bounce ? 'bounce-up' : 'bounce-down'} ${isGolden ? 'golden-mascot' : ''}`}
           onClick={handleChickenClick}
+          role="button"
+          tabIndex={0}
+          aria-label="Your MinePath Chicken"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') handleChickenClick();
+          }}
         >
-          <ChickenSVG skinId={isGolden ? 'classic' : equippedSkin} size={140} focus={focus} />
-          {equippedPet && (
-            <div 
-              className="absolute -right-6 bottom-4 filter drop-shadow-xl"
-              style={{ width: 60, height: 60, transform: 'scaleX(-1)' }} // Mirror pet to face chicken
-            >
-              <PetSVG petId={equippedPet} size="100%" mood="normal" />
-            </div>
-          )}
+          <div className="home-pedestal" aria-hidden="true">
+            <Sprite sheet="tiles" frame="meadow" size={146} style={{ opacity: 0.96 }} />
+          </div>
+          <div className="home-hero-actors">
+            <ChickenSVG
+              skinId={equippedSkin}
+              size={132}
+              mood={bounce ? 'happy' : 'normal'}
+              focus={focus}
+              isGolden={isGolden}
+              className="home-chicken-svg"
+            />
+            {equippedPet && (
+              <div className="home-pet-anchor">
+                <PetSVG petId={equippedPet} size={62} mood={bounce ? 'happy' : 'normal'} />
+              </div>
+            )}
+          </div>
         </div>
 
         {/* SEEDS CHIP */}
-        <div className="home-chip home-chip-seeds">
-          <SeedIcon size={18} className="home-chip-icon text-gold" />
-          <span className="home-chip-val">{seeds}</span>
+        <div className="home-chip">
+          <Sprite sheet="items" frame="seed" size={22} />
+          <span className="home-chip-val">{seeds.toLocaleString()}</span>
         </div>
 
-        {/* NAVIGATION GRID */}
+        {/* NAVIGATION */}
         <div className="sanctuary-nav">
-          <button className="sanctuary-btn-main" onClick={() => { audio.init(); onPlay(); }}>
-            <PlayIcon size={24} className="mr-2 text-emerald-900" /> PLAY
+          <button
+            type="button"
+            className="sanctuary-btn-play"
+            onClick={() => {
+              audio.init();
+              onPlay();
+            }}
+          >
+            <PlayIcon size={22} />
+            <span>PLAY CAMPAIGN</span>
           </button>
 
-          <div className="flex gap-2 w-full">
-            <button className="sanctuary-btn-main flex-1 !text-lg relative" 
-              style={{ background: 'linear-gradient(135deg, #3b82f6, #1e40af)' }} 
-              onClick={onDaily}
+          <div className="flex gap-2.5 w-full">
+            <button
+              type="button"
+              className={`sanctuary-btn-sub sanctuary-btn-daily flex-1 relative ${dailyStatus.played ? 'opacity-70' : ''}`}
+              onClick={() => {
+                audio.init();
+                onDaily();
+              }}
               disabled={dailyStatus.played}
             >
               <div className="flex flex-col items-center leading-tight">
-                <span className="text-[10px] uppercase font-black opacity-70 tracking-widest mb-0.5">
-                  {new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                <span className="text-[10px] uppercase font-black opacity-85 tracking-wider">
+                  {dailyStatus.played
+                    ? 'DONE TODAY ✓'
+                    : new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                 </span>
-                <div className="flex items-center gap-2">
-                  <DailyIcon size={18} className="mr-1" />
-                  DAILY
+                <div className="flex items-center gap-1.5 text-base font-black">
+                  <DailyIcon size={17} />
+                  <span>DAILY</span>
                 </div>
               </div>
               {!dailyStatus.played && <div className="egg-indicator-dot" />}
             </button>
 
-            <button className="sanctuary-btn-main flex-1 !text-lg" 
-              style={{ background: 'linear-gradient(135deg, #f59e0b, #b45309)' }} 
-              onClick={() => { audio.init(); onEndless(); }}
+            <button
+              type="button"
+              className="sanctuary-btn-sub sanctuary-btn-endless flex-1"
+              onClick={() => {
+                audio.init();
+                onEndless();
+              }}
             >
-              <EndlessIcon size={18} className="mr-1" />
-              ENDLESS
+              <EndlessIcon size={18} />
+              <span>ENDLESS</span>
             </button>
           </div>
-          
-          <button className="sanctuary-btn-main w-full !text-lg relative" 
-            style={{ background: 'linear-gradient(135deg, #22c55e, #166534)' }} 
+
+          <button
+            type="button"
+            className="sanctuary-btn-sub sanctuary-btn-hub w-full relative"
             onClick={onHubUpgrades}
           >
-            <HubIcon size={18} className="mr-1" />
-            MY HUB & HATCHERY
+            <HubIcon size={19} />
+            <span>SANCTUARY & HATCHERY</span>
             {hasReadyEggs && <div className="egg-indicator-dot" />}
           </button>
-          
-          <div className="flex gap-2 w-full">
-            <button className="sanctuary-btn-sq flex-1" onClick={onShop}>
-              <ShopIcon size={20} className="text-secondary" />
+
+          <div className="grid grid-cols-4 gap-2 w-full">
+            <button type="button" className="sanctuary-btn-sq" onClick={onShop}>
+              <ShopIcon size={20} className="text-gold" />
               <span className="sanctuary-btn-sq-label">SHOP</span>
             </button>
-            <button className="sanctuary-btn-sq flex-1" onClick={onSkillTree}>
-              <SkillIcon size={20} className="text-secondary" />
+            <button type="button" className="sanctuary-btn-sq" onClick={onSkillTree}>
+              <SkillIcon size={20} className="text-accent-blue" />
               <span className="sanctuary-btn-sq-label">SKILLS</span>
             </button>
-            <button className="sanctuary-btn-sq flex-1" onClick={onAchievements}>
-              <FeatIcon size={20} className="text-secondary" />
+            <button type="button" className="sanctuary-btn-sq" onClick={onAchievements}>
+              <FeatIcon size={20} className="text-accent-green" />
               <span className="sanctuary-btn-sq-label">FEATS</span>
+            </button>
+            <button type="button" className="sanctuary-btn-sq" onClick={onLeaderboard}>
+              <CrownIcon size={20} className="text-gold" />
+              <span className="sanctuary-btn-sq-label">RANKS</span>
             </button>
           </div>
         </div>
-        
+
         <div className="home-hint">
-          Tap tiles to move • Long press to peek
+          Tap tiles to hop • Long press to peek (-1s) • Watch adjacent numbers!
         </div>
       </div>
 
-      {showHelp && (
-        <HelpModal
-          title="Hub Guide"
-          onClose={() => setShowHelp(false)}
-          content={[
-            { heading: 'Your Hub', text: 'This is your base. Access all game features from here.' },
-            { heading: 'Endless Mode', text: 'Challenge yourself with the endless survival mode.' },
-            { heading: 'Skill Tree', text: 'Spend feathers to unlock passive skills that help in gameplay.' },
-            { heading: 'Hatchery', text: 'Go to My Hub and Hatchery to manage your eggs and pets.' },
-          ]}
-        />
-      )}
+      <AnimatePresence>
+        {showHelp && (
+          <HelpModal
+            title="Welcome to MinePath"
+            onClose={() => setShowHelp(false)}
+            content={[
+              { heading: 'Campaign', text: 'Hop across minesweeper stone fields toward the flag before the timer drains.' },
+              { heading: 'Daily Challenge', text: 'A daily seeded challenge with special mutators plus a locked chicken skin & pet.' },
+              { heading: 'Endless Mode', text: 'Outrun the scrolling field across Lava, Ice, Swamp, and Galaxy floors.' },
+              { heading: 'Sanctuary & Hatchery', text: 'Upgrade your Silo, Nest, and Playground, and hatch Brown, Blue, and Golden eggs.' },
+            ]}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

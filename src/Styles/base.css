@@ -1,47 +1,42 @@
-*, *::before, *::after {
-  box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
-  user-select: none;
-  -webkit-user-select: none;
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+    font-family: var(--font-body);
+    background: #171f66;
+    color: var(--text-primary);
+    touch-action: manipulation;
+  }
+
+  button {
+    touch-action: manipulation;
+    cursor: pointer;
+    font-family: var(--font-header);
+  }
 }
 
-html, body {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  font-family: var(--font-body);
-  background: #030712;
-  color: var(--text-primary);
-  touch-action: manipulation;
-}
-
-#root {
-  width: 100vw;
-  height: 100vh;
-  overflow: hidden;
-}
-
+#root,
 .app-root {
-  width: 100vw;
-  height: 100vh;
-  overflow: hidden;
-  position: relative;
-}
-
-.screen-base {
   width: 100%;
-  height: 100%;
-  background: var(--bg-gradient);
-  display: flex;
-  flex-direction: column;
-  position: relative;
+  height: 100dvh;
   overflow: hidden;
+  position: relative;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Shared star layer — reusable on any screen */
-.screen-stars {
+/* Shared star backdrop */
+.stars-bg {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -49,121 +44,169 @@ html, body {
   overflow: hidden;
 }
 
-.screen-star {
+.star {
   position: absolute;
-  background: white;
+  background: rgba(255, 255, 255, 0.78);
   border-radius: 50%;
-  animation: twinkle 2s ease-in-out infinite alternate;
-  opacity: 0.5;
+  animation: twinkle 2.2s ease-in-out infinite alternate;
 }
 
-/* ===================================================
-   TOP BAR — v3 standardized header
-   =================================================== */
+/* Sprite helpers */
+.sprite-cell {
+  image-rendering: auto;
+  will-change: transform;
+}
+
+.mp-chicken-sprite {
+  filter: drop-shadow(0 4px 6px rgba(24, 16, 48, 0.45));
+}
+
+.mp-pet-sprite {
+  filter: drop-shadow(0 3px 5px rgba(24, 16, 48, 0.4));
+}
+
+.mp-sprite--scared {
+  animation: anim-shiver 0.16s infinite;
+}
+
+.mp-sprite--happy {
+  animation: mpBounceJoy 0.55s ease-in-out infinite alternate;
+}
+
+.mp-sprite--sad {
+  filter: saturate(0.85) drop-shadow(0 3px 6px rgba(127, 29, 29, 0.5));
+}
+
+.mp-pet--idle {
+  animation: petFloat 1.8s ease-in-out infinite alternate;
+}
+
+.mp-pet--happy {
+  animation: mpBounceJoy 0.42s ease-in-out infinite alternate;
+}
+
+.mp-pet--sad {
+  opacity: 0.78;
+}
+
+.mp-sweat-drop {
+  position: absolute;
+  top: 6%;
+  right: 8%;
+  font-size: 12px;
+  pointer-events: none;
+  animation: sweat-drip 0.9s infinite;
+}
+
+/* Play Store Logo */
+.mp-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  margin-bottom: 2px;
+  animation: logoBobble 2.8s ease-in-out infinite alternate;
+}
+
+.mp-logo-crest {
+  margin-bottom: -8px;
+  margin-right: 124px;
+  transform: rotate(-10deg);
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
+}
+
+.mp-logo--sm .mp-logo-crest {
+  margin-right: 92px;
+}
+
+.mp-logo-word {
+  margin: 0;
+  font-family: var(--font-header);
+  font-size: clamp(36px, 10vw, 48px);
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  background: linear-gradient(180deg, #FFF3B0 0%, #FACC15 48%, #EA580C 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter:
+    drop-shadow(0 3px 0 #3B180C)
+    drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+}
+
+.mp-logo--sm .mp-logo-word {
+  font-size: 28px;
+}
+
+/* TopBar */
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px;
+  padding: 0 14px;
   height: var(--topbar-height);
   background: var(--topbar-bg);
   backdrop-filter: var(--topbar-blur);
   -webkit-backdrop-filter: var(--topbar-blur);
-  border-bottom: 1px solid var(--card-border);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.14);
   flex-shrink: 0;
   position: relative;
-  z-index: 10;
+  z-index: 40;
 }
 
 .topbar-back {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: var(--card-bg);
-  backdrop-filter: blur(4px);
-  border: 1px solid var(--card-border);
-  border-radius: 20px;
-  padding: 8px 16px 8px 12px;
-  color: var(--text-primary);
-  font-weight: 700;
-  font-size: 14px;
-  transition: all 0.2s;
+  background: rgba(255, 255, 255, 0.12);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-bottom-width: 4px;
+  border-radius: 14px;
+  padding: 6px 12px;
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 13px;
+  transition: transform 0.15s;
 }
 
 .topbar-back:active {
-  transform: scale(0.95);
-  background: var(--card-bg-hover);
-}
-
-.topbar-back-arrow {
-  font-size: 20px;
-  line-height: 1;
-}
-
-.topbar-back-text {
-  font-size: 14px;
-  font-weight: 700;
+  transform: translateY(2px);
 }
 
 .topbar-title {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  flex-wrap: wrap;
+  font-family: var(--font-header);
+  font-size: clamp(14px, 4.4vw, 20px);
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  color: #FDE047;
+  text-shadow: 0 2px 0 #3B180C, 0 3px 8px rgba(0, 0, 0, 0.5);
   text-align: center;
 }
 
-.topbar-title-letter {
-  font-family: var(--font-header);
-  font-size: clamp(12px, 4.5vw, 22px);
-  font-weight: 900;
-  letter-spacing: -0.5px;
-  background: linear-gradient(to bottom, #FFFFFF 30%, var(--gold) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 2px 8px rgba(0,0,0,0.4));
-  line-height: 1;
-  display: inline-block;
-}
-
 .topbar-seeds {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: 20px;
-  padding: 6px 14px;
-  min-width: 80px;
-  justify-content: center;
-}
-
-.topbar-seeds-icon {
-  font-size: 16px;
-  line-height: 1;
-  color: var(--gold);
+  gap: 6px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 2px solid rgba(250, 204, 21, 0.45);
+  border-radius: 14px;
+  padding: 4px 10px;
 }
 
 .topbar-seeds-val {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--text-primary);
-}
-
-.topbar-seeds-spacer {
-  min-width: 80px;
-}
-
-/* ===================================================
-   SCROLLBAR STYLING
-   =================================================== */
-::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 2px; }
-
-button {
-  touch-action: manipulation;
-  cursor: pointer;
   font-family: var(--font-header);
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--gold);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(250, 204, 21, 0.35);
+  border-radius: 4px;
 }

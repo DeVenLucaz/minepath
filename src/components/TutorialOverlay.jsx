@@ -1,63 +1,78 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { gameStore } from '../store/gameStore';
 import ChickenSVG from './ChickenSVG';
-import { PlayIcon, RevealIcon, ClockIcon } from './Icons';
+import { Sprite } from './Sprite';
 
-export default function TutorialOverlay({ onComplete }) {
+export default function TutorialOverlay({ onComplete, onClose }) {
   const [step, setStep] = useState(0);
 
   const steps = [
     {
-      title: "Welcome, Chicken!",
-      text: "Step carefully! The field is full of hidden mines. Your goal is the golden checkpoint.",
-      icon: <ChickenSVG skinId="classic" size={72} />
+      title: 'Welcome, Chick!',
+      text: 'The meadow is packed with hidden TNT mines! Hop safely to the checkered flag before time runs out.',
+      icon: <ChickenSVG skinId="classic" mood="happy" size={88} />,
     },
     {
-      title: "Tap to Move",
-      text: "Tap adjacent tiles to move. Numbers show how many mines are nearby.",
-      icon: <PlayIcon size={64} className="text-gold mx-auto" />
+      title: 'Tap Adjacent & Read Numbers',
+      text: 'Tap or swipe onto adjacent stone tiles. Safe tiles show how many mines hide in the 8 surrounding tiles!',
+      icon: <Sprite sheet="tiles" frame="meadow" size={80} />,
     },
     {
-      title: "Peek Carefully",
-      text: "Long-press a tile to peek! It's safer but takes time.",
-      icon: <RevealIcon size={64} className="text-gold mx-auto" />
+      title: 'Long-Press to Peek',
+      text: 'Unsure about a tile? Long-press any adjacent tile to peek (-1s)! Grab shields, slow-mo & magnets along the way.',
+      icon: <Sprite sheet="items" frame="reveal" size={76} />,
     },
     {
-      title: "Watch the Clock",
-      text: "The sun is setting! Reach the checkpoint before time runs out.",
-      icon: <ClockIcon size={64} className="text-gold mx-auto" />
-    }
+      title: 'Watch the Clock',
+      text: 'Reach the flag checkpoint to earn wheat seeds, level up Feathers, and hatch companion pets in your Sanctuary!',
+      icon: <Sprite sheet="items" frame="flag" size={76} />,
+    },
   ];
+
+  const finish = () => {
+    gameStore.setTutorialComplete(true);
+    onComplete();
+  };
 
   const nextStep = () => {
     if (step < steps.length - 1) {
-      setStep(step + 1);
+      setStep((s) => s + 1);
     } else {
-      gameStore.setTutorialComplete(true);
-      onComplete();
+      finish();
     }
   };
 
   return (
     <div className="tutorial-overlay">
       <AnimatePresence mode="wait">
-        <motion.div 
+        <motion.div
           key={step}
-          initial={{ opacity: 0, scale: 0.9, y: 20 }}
+          initial={{ opacity: 0, scale: 0.9, y: 18 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.9, y: -20 }}
+          exit={{ opacity: 0, scale: 0.9, y: -18 }}
           className="tutorial-card"
         >
-          <div className="tutorial-icon flex items-center justify-center" style={{ minHeight: '80px' }}>{steps[step].icon}</div>
+          {onClose && (
+            <button
+              type="button"
+              onClick={finish}
+              className="self-end text-xs font-black uppercase tracking-wider text-secondary hover:text-primary mb-1"
+            >
+              Skip →
+            </button>
+          )}
+          <div className="tutorial-icon flex items-center justify-center" style={{ minHeight: '92px' }}>
+            {steps[step].icon}
+          </div>
           <div className="tutorial-title">{steps[step].title}</div>
           <div className="tutorial-text">{steps[step].text}</div>
-          
-          <button className="mo-btn mo-btn--retry w-full mt-4" onClick={nextStep}>
-            {step === steps.length - 1 ? "LET'S GO!" : "NEXT"}
+
+          <button type="button" className="mo-btn mo-btn--retry mt-4" onClick={nextStep}>
+            {step === steps.length - 1 ? "LET'S PLAY!" : 'NEXT'}
           </button>
-          
-          <div className="tutorial-dots mt-6">
+
+          <div className="tutorial-dots mt-5">
             {steps.map((_, i) => (
               <div key={i} className={`dot ${i === step ? 'active' : ''}`} />
             ))}

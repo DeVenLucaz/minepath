@@ -1,10 +1,17 @@
-// Game Store Facade - Delegating to modular stores for V4
+// Game Store Facade - Delegating to modular stores
 
 import { playerStore } from './playerStore';
 import { inventoryStore } from './inventoryStore';
 import { settingsStore } from './settingsStore';
 import { hubStore } from './hubStore';
 import { DEFAULT_ACHIEVEMENTS, FEATS } from '../data/achievements';
+
+function cloneDefaultAchievements() {
+  return {
+    ...DEFAULT_ACHIEVEMENTS,
+    _claimed: {},
+  };
+}
 
 export const gameStore = {
   // Settings
@@ -15,14 +22,25 @@ export const gameStore = {
   isTutorialComplete() { return playerStore.isTutorialComplete(); },
   setTutorialComplete(c) { playerStore.setTutorialComplete(c); },
 
-  // Achievements
+  // Achievements (always deep-cloned and schema-migrated)
   getAchievements() {
-    const ach = playerStore.getAchievements();
-    return Object.keys(ach).length === 0 ? DEFAULT_ACHIEVEMENTS : ach;
+    const saved = playerStore.getAchievements();
+    const base = cloneDefaultAchievements();
+    if (!saved || typeof saved !== 'object' || Object.keys(saved).length === 0) {
+      return base;
+    }
+    return {
+      ...base,
+      ...saved,
+      _claimed: { ...(saved._claimed && typeof saved._claimed === 'object' ? saved._claimed : {}) },
+    };
   },
   setAchievement(key) {
     const ach = this.getAchievements();
-    if (!ach[key]) { ach[key] = true; playerStore.setAchievements(ach); }
+    if (!ach[key]) {
+      ach[key] = true;
+      playerStore.setAchievements(ach);
+    }
   },
   incrementAchievement(key, amount = 1) {
     const ach = this.getAchievements();
@@ -42,13 +60,11 @@ export const gameStore = {
       ach._claimed[key] = true;
       playerStore.setAchievements(ach);
       playerStore.addSeeds(reward);
-      
-      // Bonus: Add feathers if feat has featherReward
-      const featData = FEATS.find(f => f.key === key);
+
+      const featData = FEATS.find((f) => f.key === key);
       if (featData && featData.featherReward) {
         playerStore.addFeathers(featData.featherReward);
       }
-      
       return true;
     }
     return false;
@@ -60,18 +76,21 @@ export const gameStore = {
 
   // Daily Challenge
   getDailyChallenge() { return playerStore.getDailyChallenge(); },
-  setDailyPlayed(score) { 
+  setDailyPlayed(score) {
+    const prev = playerStore.getDailyChallenge();
     playerStore.setDailyPlayed(score);
-    this.incrementAchievement('dailyDevotee', 1);
+    if (!prev.played) {
+      this.incrementAchievement('dailyDevotee', 1);
+    }
   },
 
   // Pets
   getUnlockedPets() { return inventoryStore.getUnlockedPets(); },
   getPetLevels() { return inventoryStore.getPetLevels(); },
   upgradePet(id) { return inventoryStore.upgradePet(id); },
-  unlockPet(id) { 
+  unlockPet(id, { fromShop = false } = {}) {
     inventoryStore.unlockPet(id);
-    this.updateAchievement('shopOpener', true);
+    if (fromShop) this.updateAchievement('shopOpener', true);
     if (this.getUnlockedPets().length >= 2) this.updateAchievement('petLover', true);
   },
   getEquippedPet() { return inventoryStore.getEquippedPet(); },
@@ -81,15 +100,13 @@ export const gameStore = {
   getSeeds() { return playerStore.getSeeds(); },
   setSeeds(val) { playerStore.setSeeds(val); },
   addSeeds(amt) {
-    const total = playerStore.addSeeds(amt);
-    this.updateAchievement('seedHoarder', amt);
-    return total;
+    return playerStore.addSeeds(amt);
   },
   spendSeeds(amt) { return playerStore.spendSeeds(amt); },
 
   // Skins
   getUnlockedSkins() { return inventoryStore.getUnlockedSkins(); },
-  unlockSkin(id) { 
+  unlockSkin(id) {
     inventoryStore.unlockSkin(id);
     this.updateAchievement('shopOpener', true);
     if (this.getUnlockedSkins().length >= 3) this.updateAchievement('fashionista', true);
@@ -99,7 +116,7 @@ export const gameStore = {
 
   // Tiles
   getUnlockedTiles() { return inventoryStore.getUnlockedTiles(); },
-  unlockTile(id) { 
+  unlockTile(id) {
     inventoryStore.unlockTile(id);
     this.updateAchievement('shopOpener', true);
   },
@@ -108,33 +125,33 @@ export const gameStore = {
 
   // Trails
   getUnlockedTrails() { return inventoryStore.getUnlockedTrails(); },
-  unlockTrail(id) { 
+  unlockTrail(id) {
     inventoryStore.unlockTrail(id);
     this.updateAchievement('shopOpener', true);
-    if (this.getUnlockedTrails().length >= 2) this.updateAchievement('trailBlazer', true);
+    const ownedTrails = this.getUnlockedTrails().filter((t) => t !== 'none');
+    if (ownedTrails.length >= 2) this.updateAchievement('trailBlazer', true);
   },
   getEquippedTrail() { return inventoryStore.getEquippedTrail(); },
   setEquippedTrail(id) { inventoryStore.setEquippedTrail(id); },
 
-  // Best Level
+  // Best Level / Endless
   getBestLevel() { return playerStore.getBestLevel(); },
   updateBestLevel(lvl) {
     playerStore.updateBestLevel(lvl);
     if (lvl >= 5) this.updateAchievement('earlyBird', true);
   },
+  getBestEndless() { return playerStore.getBestEndless(); },
+  updateBestEndless(floor) { playerStore.updateBestEndless(floor); },
 
   // Leaderboard
   getLeaderboard() { return playerStore.getLeaderboard(); },
-  addLeaderboardEntry(entry) {
-    const board = playerStore.addLeaderboardEntry(entry);
-    return board;
-  },
+  addLeaderboardEntry(entry) { return playerStore.addLeaderboardEntry(entry); },
 
   // Special
   hasGoldenHomeMascot() { return inventoryStore.hasGoldenMascot(); },
   unlockGoldenMascot() { inventoryStore.unlockGoldenMascot(); },
 
-  // Hub (V4)
+  // Hub
   getBuildings() { return hubStore.getBuildings(); },
   upgradeBuilding(id) { return hubStore.upgradeBuilding(id); },
   collectPassiveIncome() {

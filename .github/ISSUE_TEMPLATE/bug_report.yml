@@ -1,0 +1,49 @@
+name: Bug Report
+description: Report a gameplay, UI, audio, or APK bug in MINEPATH
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for helping improve MINEPATH! Please describe what happened below.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Mobile Browser (Android / Chrome)
+        - Desktop Browser
+        - Android APK
+    validations:
+      required: true
+  - type: dropdown
+    id: screen
+    attributes:
+      label: Screen / Game Mode
+      options:
+        - Campaign Mode
+        - Endless Mode
+        - Daily Challenge
+        - Sanctuary & Hatchery
+        - Shop
+        - Skill Tree
+        - Feats / Leaderboard / Settings
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Explain the issue and what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open...
+        2. Tap...
+        3. See error...
+    validations:
+      required: false

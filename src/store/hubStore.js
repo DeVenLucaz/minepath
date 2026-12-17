@@ -6,6 +6,12 @@ const STORAGE_KEYS = {
   LAST_COLLECT: 'minepath_hub_last_collect',
 };
 
+export const BUILDING_CAPS = {
+  silo: 10,
+  nest: 6, // Max -90% hatch time (-15% per lvl) & safe timer reduction
+  playground: 10,
+};
+
 function safeGet(key, defaultVal) {
   try {
     const val = localStorage.getItem(key);
@@ -20,62 +26,74 @@ function safeGet(key, defaultVal) {
 function safeSet(key, val) {
   try {
     localStorage.setItem(key, JSON.stringify(val));
-  } catch {}
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 export const hubStore = {
-  // Buildings: { buildingId: level }
+  // Buildings: { silo, nest, playground }
   getBuildings() {
-    return safeGet(STORAGE_KEYS.BUILDINGS, {
-      silo: 0,
-      nest: 0,
-      playground: 0
-    });
+    const saved = safeGet(STORAGE_KEYS.BUILDINGS, {});
+    const obj = saved && typeof saved === 'object' ? saved : {};
+    return {
+      silo: Math.min(BUILDING_CAPS.silo, Math.max(0, Number(obj.silo) || 0)),
+      nest: Math.min(BUILDING_CAPS.nest, Math.max(0, Number(obj.nest) || 0)),
+      playground: Math.min(BUILDING_CAPS.playground, Math.max(0, Number(obj.playground) || 0)),
+    };
   },
   upgradeBuilding(id) {
     const buildings = this.getBuildings();
+    const cap = BUILDING_CAPS[id] || 10;
+    if ((buildings[id] || 0) >= cap) return buildings[id];
     buildings[id] = (buildings[id] || 0) + 1;
     safeSet(STORAGE_KEYS.BUILDINGS, buildings);
     return buildings[id];
   },
 
   // Passive Income (Silo)
-  getLastCollect() { return safeGet(STORAGE_KEYS.LAST_COLLECT, Date.now()); },
+  getLastCollect() {
+    const last = Number(safeGet(STORAGE_KEYS.LAST_COLLECT, Date.now()));
+    return Number.isFinite(last) ? last : Date.now();
+  },
   collectPassiveIncome() {
     const now = Date.now();
     const last = this.getLastCollect();
     const buildings = this.getBuildings();
     const siloLvl = buildings.silo || 0;
-    
+
     if (siloLvl === 0 || now <= last) {
       safeSet(STORAGE_KEYS.LAST_COLLECT, now);
       return 0;
     }
 
-    const hours = Math.min(24, (now - last) / (1000 * 60 * 60)); // Cap at 24h to prevent extreme exploits
-    const amount = Math.floor(hours * siloLvl * 10); // 10 seeds per hour per level
-    
+    const hours = Math.min(24, (now - last) / (1000 * 60 * 60));
+    const amount = Math.floor(hours * siloLvl * 10);
+
     if (amount > 0) {
       safeSet(STORAGE_KEYS.LAST_COLLECT, now);
     }
     return amount;
   },
 
-  // Hatchery: [{ eggId, hatchTime, status: 'incubating' | 'ready' }]
-  getEggs() { return safeGet(STORAGE_KEYS.HATCHERY_EGGS, []); },
+  // Hatchery: [{ eggType, hatchTime, status: 'incubating' | 'ready' }]
+  getEggs() {
+    const list = safeGet(STORAGE_KEYS.HATCHERY_EGGS, []);
+    return Array.isArray(list) ? list : [];
+  },
   addEgg(eggType) {
     const eggs = this.getEggs();
     const buildings = this.getBuildings();
     const nestLvl = buildings.nest || 0;
-    
+
     // Tiered base times: Brown (2h), Blue (4h), Golden (6h)
     let baseHours = 2;
     if (eggType === 'blue_egg') baseHours = 4;
     else if (eggType === 'golden_egg') baseHours = 6;
 
     const baseTimeMs = 3600 * 1000 * baseHours;
-    const reduction = 1 - (nestLvl * 0.15);
-    const hatchTime = Date.now() + (baseTimeMs * Math.max(0.1, reduction));
+    const reduction = Math.max(0.1, 1 - nestLvl * 0.15);
+    const hatchTime = Date.now() + baseTimeMs * reduction;
 
     eggs.push({ eggType, hatchTime, status: 'incubating' });
     safeSet(STORAGE_KEYS.HATCHERY_EGGS, eggs);
@@ -89,10 +107,12 @@ export const hubStore = {
   },
   removeEgg(index) {
     const eggs = this.getEggs();
-    eggs.splice(index, 1);
-    safeSet(STORAGE_KEYS.HATCHERY_EGGS, eggs);
+    if (index >= 0 && index < eggs.length) {
+      eggs.splice(index, 1);
+      safeSet(STORAGE_KEYS.HATCHERY_EGGS, eggs);
+    }
   },
   setEggs(eggs) {
-    safeSet(STORAGE_KEYS.HATCHERY_EGGS, eggs);
-  }
+    safeSet(STORAGE_KEYS.HATCHERY_EGGS, Array.isArray(eggs) ? eggs : []);
+  },
 };

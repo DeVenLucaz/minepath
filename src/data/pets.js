@@ -19,7 +19,7 @@ export const PETS = [
     price: 250,
     bonus: 'time_bonus',
     bonusVal: 5,
-    description: 'Chirps to slow down the timer',
+    description: 'Sings a cheerful tune for extra run time',
     bonusLabel: '+5s start time',
     cardAccent: '#29B6F6',
     rarity: 'common',

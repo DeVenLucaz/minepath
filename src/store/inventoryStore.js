@@ -27,43 +27,72 @@ function safeGet(key, defaultVal) {
 function safeSet(key, val) {
   try {
     localStorage.setItem(key, JSON.stringify(val));
-  } catch {}
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 export const inventoryStore = {
   // Skins
-  getUnlockedSkins() { return safeGet(STORAGE_KEYS.UNLOCKED_SKINS, ['classic']); },
+  getUnlockedSkins() {
+    const list = safeGet(STORAGE_KEYS.UNLOCKED_SKINS, ['classic']);
+    return Array.isArray(list) && list.length > 0 ? list : ['classic'];
+  },
   unlockSkin(id) {
     const unlocked = this.getUnlockedSkins();
     if (!unlocked.includes(id)) safeSet(STORAGE_KEYS.UNLOCKED_SKINS, [...unlocked, id]);
   },
-  getEquippedSkin() { return safeGet(STORAGE_KEYS.EQUIPPED_SKIN, 'classic'); },
-  setEquippedSkin(id) { safeSet(STORAGE_KEYS.EQUIPPED_SKIN, id); },
+  getEquippedSkin() {
+    return safeGet(STORAGE_KEYS.EQUIPPED_SKIN, 'classic') || 'classic';
+  },
+  setEquippedSkin(id) {
+    safeSet(STORAGE_KEYS.EQUIPPED_SKIN, id);
+  },
 
   // Tiles
-  getUnlockedTiles() { return safeGet(STORAGE_KEYS.UNLOCKED_TILES, ['classic']); },
+  getUnlockedTiles() {
+    const list = safeGet(STORAGE_KEYS.UNLOCKED_TILES, ['classic']);
+    return Array.isArray(list) && list.length > 0 ? list : ['classic'];
+  },
   unlockTile(id) {
     const unlocked = this.getUnlockedTiles();
     if (!unlocked.includes(id)) safeSet(STORAGE_KEYS.UNLOCKED_TILES, [...unlocked, id]);
   },
-  getEquippedTile() { return safeGet(STORAGE_KEYS.EQUIPPED_TILE, 'classic'); },
-  setEquippedTile(id) { safeSet(STORAGE_KEYS.EQUIPPED_TILE, id); },
+  getEquippedTile() {
+    return safeGet(STORAGE_KEYS.EQUIPPED_TILE, 'classic') || 'classic';
+  },
+  setEquippedTile(id) {
+    safeSet(STORAGE_KEYS.EQUIPPED_TILE, id);
+  },
 
   // Trails
-  getUnlockedTrails() { return safeGet(STORAGE_KEYS.UNLOCKED_TRAILS, ['none']); },
+  getUnlockedTrails() {
+    const list = safeGet(STORAGE_KEYS.UNLOCKED_TRAILS, ['none']);
+    return Array.isArray(list) && list.length > 0 ? list : ['none'];
+  },
   unlockTrail(id) {
     const unlocked = this.getUnlockedTrails();
     if (!unlocked.includes(id)) safeSet(STORAGE_KEYS.UNLOCKED_TRAILS, [...unlocked, id]);
   },
-  getEquippedTrail() { return safeGet(STORAGE_KEYS.EQUIPPED_TRAIL, 'none'); },
-  setEquippedTrail(id) { safeSet(STORAGE_KEYS.EQUIPPED_TRAIL, id); },
+  getEquippedTrail() {
+    return safeGet(STORAGE_KEYS.EQUIPPED_TRAIL, 'none') || 'none';
+  },
+  setEquippedTrail(id) {
+    safeSet(STORAGE_KEYS.EQUIPPED_TRAIL, id);
+  },
 
   // Pets
-  getUnlockedPets() { return safeGet(STORAGE_KEYS.UNLOCKED_PETS, []); },
-  getPetLevels() { return safeGet(STORAGE_KEYS.PET_LEVELS, {}); },
+  getUnlockedPets() {
+    const list = safeGet(STORAGE_KEYS.UNLOCKED_PETS, []);
+    return Array.isArray(list) ? list : [];
+  },
+  getPetLevels() {
+    const levels = safeGet(STORAGE_KEYS.PET_LEVELS, {});
+    return levels && typeof levels === 'object' ? levels : {};
+  },
   upgradePet(id) {
     const levels = this.getPetLevels();
-    levels[id] = (levels[id] || 1) + 1;
+    levels[id] = (Number(levels[id]) || 1) + 1;
     safeSet(STORAGE_KEYS.PET_LEVELS, levels);
     return levels[id];
   },
@@ -71,10 +100,18 @@ export const inventoryStore = {
     const unlocked = this.getUnlockedPets();
     if (!unlocked.includes(id)) safeSet(STORAGE_KEYS.UNLOCKED_PETS, [...unlocked, id]);
   },
-  getEquippedPet() { return safeGet(STORAGE_KEYS.EQUIPPED_PET, null); },
-  setEquippedPet(id) { safeSet(STORAGE_KEYS.EQUIPPED_PET, id); },
+  getEquippedPet() {
+    return safeGet(STORAGE_KEYS.EQUIPPED_PET, null);
+  },
+  setEquippedPet(id) {
+    safeSet(STORAGE_KEYS.EQUIPPED_PET, id);
+  },
 
   // Special
-  hasGoldenMascot() { return safeGet(STORAGE_KEYS.GOLDEN_MASCOT, false); },
-  unlockGoldenMascot() { safeSet(STORAGE_KEYS.GOLDEN_MASCOT, true); },
+  hasGoldenMascot() {
+    return Boolean(safeGet(STORAGE_KEYS.GOLDEN_MASCOT, false));
+  },
+  unlockGoldenMascot() {
+    safeSet(STORAGE_KEYS.GOLDEN_MASCOT, true);
+  },
 };

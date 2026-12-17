@@ -1,285 +1,267 @@
 @keyframes twinkle {
-  0%   { opacity: 0.15; transform: scale(0.7); }
-  100% { opacity: 0.9;  transform: scale(1.3); }
+  from { opacity: 0.25; transform: scale(0.8); }
+  to { opacity: 0.9; transform: scale(1.2); }
 }
 
 @keyframes logoBobble {
-  0%, 100% { transform: translateY(0px); }
-  50%       { transform: translateY(-4px); }
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-4px) scale(1.02); }
+}
+
+@keyframes mpBounceJoy {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-5px) scale(1.05); }
 }
 
 @keyframes goldenPulse {
-  0% { transform: scale(1); filter: brightness(1.4) saturate(2) drop-shadow(0 0 10px gold); }
-  100% { transform: scale(1.05); filter: brightness(1.8) saturate(2.5) drop-shadow(0 0 20px gold); }
+  0%, 100% { filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.7)) brightness(1.05); }
+  50% { filter: drop-shadow(0 0 22px rgba(251, 191, 36, 0.95)) brightness(1.18); }
 }
 
 @keyframes mascotSparkle {
-  0%, 100% { opacity: 0; transform: scale(0.5) rotate(0deg) translate(0, 0); }
-  50% { opacity: 1; transform: scale(1.3) rotate(180deg) translate(5px, -5px); }
-}
-
-@keyframes dailyPulse {
-  0%, 100% { transform: scale(1); box-shadow: 0 5px 0 #01579B, 0 6px 16px rgba(0,0,0,0.3); }
-  50%       { transform: scale(1.025); box-shadow: 0 5px 0 #01579B, 0 8px 22px rgba(41,182,246,0.4); }
-}
-
-@keyframes featPop {
-  0%   { transform: scale(1); }
-  50%  { transform: scale(1.04); }
-  100% { transform: scale(1); }
-}
-
-@keyframes petFloat {
-  0% { transform: scale(1); }
-  100% { transform: translateY(-5px) scale(1.1); }
-}
-
-@keyframes trailFade {
-  0%   { transform: translate(-50%, -50%) scale(1);   opacity: inherit; }
-  100% { transform: translate(-50%, -50%) scale(0.2); opacity: 0; }
-}
-
-@keyframes modPulse {
-  from { opacity: 0.7; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1.05); }
+  0% { opacity: 0.35; transform: scale(0.7) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.15) rotate(25deg); }
+  100% { opacity: 0.35; transform: scale(0.7) rotate(45deg); }
 }
 
 @keyframes screenShake {
-  0%, 100% { transform: translate(0, 0) rotate(0); }
-  10% { transform: translate(-8px, -4px) rotate(-1deg); }
-  20% { transform: translate(8px, 4px) rotate(1deg); }
-  30% { transform: translate(-6px, 2px) rotate(-0.5deg); }
-  40% { transform: translate(6px, -2px) rotate(0.5deg); }
-  50% { transform: translate(-4px, 4px) rotate(-0.5deg); }
-  60% { transform: translate(4px, -4px) rotate(0.5deg); }
-  70% { transform: translate(-2px, 2px) rotate(0); }
-  80% { transform: translate(2px, -2px) rotate(0); }
-  90% { transform: translate(-1px, 1px) rotate(0); }
-}
-
-@keyframes squashStretch {
-  0%, 100% { transform: scale(1, 1); }
-  25% { transform: scale(1.15, 0.85); } /* Squash on descent/land */
-  75% { transform: scale(0.9, 1.15); }  /* Stretch on jump/peak */
-}
-
-@keyframes dynamicShadow {
-  0%, 100% { transform: translateX(-50%) scale(1); opacity: 0.4; }
-  50% { transform: translateX(-50%) scale(0.7); opacity: 0.2; }
-}
-
-@keyframes rimGlow {
-  0%, 100% { filter: drop-shadow(0 0 2px rgba(255,255,255,0.2)); }
-  50% { filter: drop-shadow(0 0 5px rgba(255,255,255,0.4)); }
-}
-
-@keyframes comboPop {
-  0% { transform: scale(0.5); opacity: 0; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-@keyframes magnetPulse {
-  0% { transform: scale(0.6); opacity: 0.8; }
-  100% { transform: scale(1.4); opacity: 0; }
-}
-
-@keyframes powerupPulse {
-  0% { opacity: 0.2; }
-  50% { opacity: 0.8; }
-  100% { opacity: 0.2; }
-}
-
-@keyframes pulseAdjacent {
-  0%, 100% { box-shadow: 0 4px 0 rgba(0,0,0,0.4), 0 0 0 2px rgba(255,255,255,0.6), 0 0 12px rgba(255,255,255,0.3); }
-  50% { box-shadow: 0 4px 0 rgba(0,0,0,0.4), 0 0 0 3px rgba(255,255,255,0.9), 0 0 20px rgba(255,255,255,0.5); }
-}
-
-@keyframes pulseCheckpoint {
-  0%, 100% {
-    box-shadow: 0 4px 0 #B8860B, 0 0 20px rgba(255,215,0,0.6);
-    transform: scale(1);
-  }
-  50% {
-    box-shadow: 0 4px 0 #B8860B, 0 0 35px rgba(255,215,0,1);
-    transform: scale(1.06);
-  }
-}
-
-@keyframes tileFlip3D {
-  0% { transform: perspective(400px) rotateY(0); }
-  50% { transform: perspective(400px) rotateY(90deg); filter: brightness(1.2); }
-  100% { transform: perspective(400px) rotateY(0); }
-}
-
-.tile-3d-flip {
-  animation: tileFlip3D 0.3s ease-out forwards;
-}
-
-@keyframes tileFlip {
-  0% { transform: scaleX(0) scaleY(0.8); }
-  60% { transform: scaleX(1.05) scaleY(1.05); }
-  100% { transform: scaleX(1) scaleY(1); }
-}
-
-@keyframes tileMine {
-  0% { transform: scale(1); }
-  30% { transform: scale(1.2) rotate(5deg); }
-  60% { transform: scale(0.95) rotate(-3deg); }
-  100% { transform: scale(1) rotate(0deg); }
-}
-
-@keyframes powerupDot {
-  0% { transform: scale(1); opacity: 0.7; }
-  100% { transform: scale(1.5); opacity: 1; }
-}
-
-@keyframes shieldPulse {
-  0%, 100% { transform: scale(1); opacity: 0.8; }
-  50% { transform: scale(1.1); opacity: 1; }
-}
-
-@keyframes idleBob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
-}
-
-@keyframes walkBob {
-  0%, 100% { transform: translateY(0) rotate(0); }
-  25% { transform: translateY(-3px) rotate(-5deg); }
-  75% { transform: translateY(-1px) rotate(5deg); }
-}
-
-@keyframes legSwing1 {
-  0%, 100% { transform: rotate(0); }
-  50% { transform: rotate(20deg); }
-}
-
-@keyframes legSwing2 {
-  0%, 100% { transform: rotate(0); }
-  50% { transform: rotate(-20deg); }
-}
-
-@keyframes explodeChicken {
-  0% { transform: translate(-50%, -50%) scale(1) rotate(0); opacity: 1; }
-  30% { transform: translate(-50%, -60%) scale(1.5) rotate(15deg); }
-  60% { transform: translate(-50%, -50%) scale(0.8) rotate(-10deg); opacity: 0.6; }
-  100% { transform: translate(-50%, -50%) scale(0) rotate(360deg); opacity: 0; }
-}
-
-@keyframes celebrateBounce {
-  0%, 100% { transform: translate(-50%, -50%) scale(1) rotate(0); }
-  25% { transform: translate(-50%, -65%) scale(1.1) rotate(-10deg); }
-  75% { transform: translate(-50%, -65%) scale(1.1) rotate(10deg); }
-}
-
-@keyframes shieldHit {
-  0% { transform: scale(1); }
-  20% { transform: scale(1.3); }
-  50% { transform: scale(0.95); }
-  100% { transform: scale(1); }
-}
-
-@keyframes obstacleIn {
-  0% { opacity: 0; transform: scale(0.5); }
-  100% { opacity: 1; transform: scale(1); }
-}
-
-@keyframes obstacleOut {
-  0% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(0.8); }
-}
-
-@keyframes obstacleIconBounce {
-  0% { transform: scale(1) rotate(-5deg); }
-  100% { transform: scale(1.15) rotate(5deg); }
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-6px, 4px); }
+  40% { transform: translate(6px, -4px); }
+  60% { transform: translate(-4px, -3px); }
+  80% { transform: translate(4px, 3px); }
 }
 
 @keyframes confettiFall {
-  0% { transform: translateY(0) rotate(0) scale(1); opacity: 1; }
-  80% { opacity: 1; }
-  100% { transform: translateY(110vh) rotate(720deg) scale(0.5); opacity: 0; }
-}
-
-@keyframes levelCompleteIn {
-  0% { opacity: 0; transform: scale(0.8); }
-  100% { opacity: 1; transform: scale(1); }
-}
-
-@keyframes levelTextPop {
-  0% { transform: scale(0); }
-  70% { transform: scale(1.1); }
-  100% { transform: scale(1); }
-}
-
-@keyframes seedsPop {
-  0% { transform: scale(0) translateY(20px); opacity: 0; }
-  100% { transform: scale(1) translateY(0); opacity: 1; }
-}
-
-@keyframes fadeIn {
-  0% { opacity: 0; }
-  100% { opacity: 1; }
-}
-
-@keyframes chickenDropIn {
-  0%   { transform: translateY(-30px) scale(0.8); opacity: 0; }
-  100% { transform: translateY(0)     scale(1);   opacity: 1; }
-}
-
-@keyframes recordPop {
-  0%   { transform: scale(0); }
-  100% { transform: scale(1); }
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(105vh) rotate(540deg); opacity: 0; }
 }
 
 @keyframes sparklePulse {
-  0%   { transform: scale(0.7) rotate(-15deg); opacity: 0.4; }
-  100% { transform: scale(1.3) rotate(15deg);  opacity: 1; }
-}
-
-@keyframes chickenJump {
-  0%   { transform: translateY(20px) scale(0.85); opacity: 0; }
-  100% { transform: translateY(0)    scale(1);    opacity: 1; }
-}
-
-@keyframes toastIn {
-  0%   { transform: translateX(-50%) translateY(-10px); opacity: 0; }
-  100% { transform: translateX(-50%) translateY(0);     opacity: 1; }
-}
-
-@keyframes trailPulse {
-  0%   { transform: scale(0.8); }
-  100% { transform: scale(1.2); }
-}
-
-@keyframes eggWobble {
-  0%, 100% { transform: rotate(-5deg); }
-  50% { transform: rotate(5deg); }
-}
-
-@keyframes readyPulse {
-  from { transform: scale(1); box-shadow: 0 0 0 gold; }
-  to { transform: scale(1.1); box-shadow: 0 0 10px gold; }
-}
-
-@keyframes fireFlicker {
-  from { filter: brightness(1); }
-  to { filter: brightness(1.5) drop-shadow(0 0 10px #FF4500); }
-}
-
-@keyframes gateShake {
-  0%,100% { transform: translateX(0); }
-  20%      { transform: translateX(-8px); }
-  40%      { transform: translateX(8px); }
-  60%      { transform: translateX(-5px); }
-  80%      { transform: translateX(5px); }
-}
-
-@keyframes tutorialIn {
-  0% { transform: scale(0.5) translateY(40px); opacity: 0; }
-  100% { transform: scale(1) translateY(0); opacity: 1; }
+  from { transform: scale(0.8); opacity: 0.5; }
+  to { transform: scale(1.25); opacity: 1; }
 }
 
 @keyframes tutorialIconBounce {
-  0% { transform: translateY(0); }
-  100% { transform: translateY(-10px); }
+  from { transform: translateY(0); }
+  to { transform: translateY(-8px); }
 }
+
+@keyframes petFloat {
+  from { transform: translateY(0); }
+  to { transform: translateY(-4px); }
+}
+
+@keyframes anim-idle-breathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.04); }
+}
+
+@keyframes anim-moving {
+  0% { transform: scaleY(1) translateY(0); }
+  30% { transform: scaleY(0.84) translateY(2px); }
+  70% { transform: scaleY(1.12) translateY(-9px); }
+  100% { transform: scaleY(1) translateY(0); }
+}
+
+@keyframes anim-celebrate {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-18px) scale(1.14) rotate(-6deg); }
+  65% { transform: translateY(-10px) scale(1.08) rotate(6deg); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes anim-death {
+  0% { transform: scale(1) rotate(0deg); opacity: 1; }
+  25% { transform: scale(1.14) rotate(-14deg); }
+  60% { transform: scale(0.95) rotate(14deg) translateY(-12px); }
+  100% { transform: scale(0.4) rotate(360deg) translateY(-30px); opacity: 0; }
+}
+
+@keyframes anim-shiver {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-2px, 1px); }
+  50% { transform: translate(2px, -1px); }
+  75% { transform: translate(-1px, -1px); }
+}
+
+@keyframes sweat-drip {
+  0% { transform: translateY(0); opacity: 0; }
+  35% { opacity: 0.95; }
+  100% { transform: translateY(9px); opacity: 0; }
+}
+
+@keyframes tension-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.85; }
+}
+
+@keyframes success-ring {
+  0% { transform: translate(-50%, -50%) scale(0.5); opacity: 1; border: 4px solid #FACC15; }
+  100% { transform: translate(-50%, -50%) scale(3.2); opacity: 0; border: 1px solid rgba(250, 204, 21, 0); }
+}
+
+@keyframes tileFlip {
+  0% { transform: scale(0.88); }
+  60% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+@keyframes tileMine {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+@keyframes tileAdjacentPulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.45), inset 0 0 8px rgba(250, 204, 21, 0.25); }
+  50% { box-shadow: 0 0 12px rgba(250, 204, 21, 0.85), inset 0 0 12px rgba(250, 204, 21, 0.45); }
+}
+
+@keyframes tilePowerupFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes pulseCheckpoint {
+  0%, 100% { box-shadow: 0 0 10px rgba(250, 204, 21, 0.45); }
+  50% { box-shadow: 0 0 20px rgba(250, 204, 21, 0.9); }
+}
+
+@keyframes anim-floating-seed {
+  0% { transform: translate(-50%, 0) scale(0.85); opacity: 1; }
+  100% { transform: translate(-50%, -38px) scale(1.1); opacity: 0; }
+}
+
+@keyframes trailFade {
+  0% { opacity: 0.9; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+}
+
+@keyframes shieldPulse {
+  0%, 100% { transform: scale(0.96); opacity: 0.7; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+@keyframes magnetPulse {
+  0% { transform: scale(0.75); opacity: 0.85; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+@keyframes obstacleIn {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes obstacleOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes obstacleIconBounce {
+  from { transform: translateY(0); }
+  to { transform: translateY(-6px); }
+}
+
+@keyframes hatchShake {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg) scale(1.05); }
+  75% { transform: rotate(10deg) scale(1.05); }
+}
+
+@keyframes hatchExplode {
+  0% { transform: scale(1); opacity: 1; }
+  60% { transform: scale(1.35); opacity: 0.9; filter: brightness(1.6); }
+  100% { transform: scale(0.9); opacity: 0.4; }
+}
+
+@keyframes hatchRewardPop {
+  0% { transform: scale(0.5); opacity: 0; }
+  70% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes featPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.04); box-shadow: 0 0 20px rgba(250, 204, 21, 0.55); }
+  100% { transform: scale(1); }
+}
+
+@keyframes anim-space-star-fade {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+}
+
+@keyframes anim-ninja-ghost-fade {
+  0% { opacity: 0.45; }
+  100% { opacity: 0; }
+}
+
+@keyframes anim-royal-sparkle {
+  0% { transform: translateY(0) scale(0.3); opacity: 0; }
+  50% { opacity: 1; transform: translateY(-8px) scale(1); }
+  100% { transform: translateY(-16px) scale(0.3); opacity: 0; }
+}
+
+@keyframes anim-royal-coin-burst {
+  0% { transform: translate(0, 0); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+}
+
+@keyframes anim-ninja-smoke {
+  0% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -18px); }
+}
+
+@keyframes anim-ghost-ripple {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0.8; border: 2px solid #38BDF8; border-radius: 50%; }
+  100% { transform: translate(-50%, -50%) scale(2.4); opacity: 0; border: 1px solid #38BDF8; border-radius: 50%; }
+}
+
+@keyframes slowmoPulse {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.35) drop-shadow(0 0 6px #38BDF8); }
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translate(-50%, -10px) scale(0.92); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@keyframes settingsToastIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes gateShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+@keyframes readyPulse {
+  from { transform: scale(1); box-shadow: 0 4px 14px rgba(250, 204, 21, 0.35); }
+  to { transform: scale(1.05); box-shadow: 0 6px 20px rgba(250, 204, 21, 0.65); }
+}
+
+@keyframes trailPulse {
+  from { transform: scale(0.86); }
+  to { transform: scale(1.08); }
+}
+
+@keyframes hazardSlideIn {
+  from { opacity: 0; transform: translate(-50%, -8px) scale(0.92); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@keyframes laserPulse {
+  0%, 100% { opacity: 0.72; box-shadow: 0 0 12px rgba(244, 63, 94, 0.75); }
+  50% { opacity: 1; box-shadow: 0 0 22px rgba(244, 63, 94, 1); }
+}
+
+.hatch-shake { animation: hatchShake 0.2s infinite; }
+.hatch-explode { animation: hatchExplode 0.35s ease-out forwards; }
+.hatch-reward { animation: hatchRewardPop 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.3) forwards; }
+.af-card--pop { animation: featPop 0.55s ease-out; }

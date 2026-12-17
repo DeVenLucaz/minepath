@@ -1,24 +1,47 @@
 // Web Audio API Sound Engine - No external files
+import { settingsStore } from '../store/settingsStore';
 
 let ctx = null;
 let bgGain = null;
 let bgNodes = [];
 let bgPlaying = false;
 let masterGain = null;
-let isTransitioning = false;
+let currentMasterVolume = 0.7;
 
 let bgEndlessGain = null;
 let bgEndlessNodes = [];
 let bgEndlessPlaying = false;
 
+let transitionToken = 0;
+let transitionTimeoutId = null;
+let transitionDoneTimeoutId = null;
+let explosionTromboneId = null;
+let bgLoopTimeoutId = null;
+let bgEndlessLoopTimeoutId = null;
+let fadeOutTimerId = null;
+let endlessFadeOutTimerId = null;
+
+function clearTransitionTimers() {
+  transitionToken += 1;
+  if (transitionTimeoutId) {
+    clearTimeout(transitionTimeoutId);
+    transitionTimeoutId = null;
+  }
+  if (transitionDoneTimeoutId) {
+    clearTimeout(transitionDoneTimeoutId);
+    transitionDoneTimeoutId = null;
+  }
+}
+
 const handleVisibilityChange = () => {
-  const isHidden = document.hidden || document.msHidden || document.webkitHidden;
+  // @ts-ignore - vendor prefixed hidden flags for older WebViews
+  const isHidden = Boolean(document.hidden || document.msHidden || document.webkitHidden);
   if (isHidden) {
     if (ctx && masterGain) masterGain.gain.setValueAtTime(0, ctx.currentTime);
-    if (ctx && ctx.state === 'running') ctx.suspend();
+    if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
   } else {
-    if (ctx && ctx.state === 'suspended') ctx.resume();
-    if (ctx && masterGain) masterGain.gain.setTargetAtTime(0.7, ctx.currentTime, 0.1);
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx && masterGain) masterGain.gain.setTargetAtTime(currentMasterVolume, ctx.currentTime, 0.08);
   }
 };
 
@@ -27,61 +50,51 @@ document.addEventListener('webkitvisibilitychange', handleVisibilityChange);
 document.addEventListener('mozvisibilitychange', handleVisibilityChange);
 document.addEventListener('msvisibilitychange', handleVisibilityChange);
 
-window.addEventListener('blur', () => { 
+window.addEventListener('blur', () => {
   if (ctx && masterGain) masterGain.gain.setValueAtTime(0, ctx.currentTime);
-  if (ctx && ctx.state === 'running') ctx.suspend(); 
+  if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
 });
-window.addEventListener('focus', () => { 
-  if (ctx && ctx.state === 'suspended') ctx.resume();
-  if (ctx && masterGain) masterGain.gain.setTargetAtTime(0.7, ctx.currentTime, 0.1);
+window.addEventListener('focus', () => {
+  if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  if (ctx && masterGain) masterGain.gain.setTargetAtTime(currentMasterVolume, ctx.currentTime, 0.08);
 });
-window.addEventListener('pagehide', () => { 
+window.addEventListener('pagehide', () => {
   if (ctx && masterGain) masterGain.gain.setValueAtTime(0, ctx.currentTime);
-  if (ctx && ctx.state === 'running') ctx.suspend(); 
+  if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
 });
-window.addEventListener('pageshow', () => { 
-  if (ctx && ctx.state === 'suspended') ctx.resume();
-  if (ctx && masterGain) masterGain.gain.setTargetAtTime(0.7, ctx.currentTime, 0.1);
+window.addEventListener('pageshow', () => {
+  if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  if (ctx && masterGain) masterGain.gain.setTargetAtTime(currentMasterVolume, ctx.currentTime, 0.08);
 });
 
 function getCtx() {
   if (!ctx) {
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // @ts-ignore - Safari/WebView fallback
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    ctx = new AudioCtx();
     masterGain = ctx.createGain();
-    masterGain.gain.value = 0.7;
+    masterGain.gain.value = currentMasterVolume;
     masterGain.connect(ctx.destination);
 
     const resumeAudio = () => {
       if (ctx && ctx.state === 'suspended') {
-        ctx.resume().then(() => {
-          document.removeEventListener('click', resumeAudio);
-          document.removeEventListener('touchstart', resumeAudio);
-        }).catch(() => {});
-      } else if (ctx && ctx.state === 'running') {
-        document.removeEventListener('click', resumeAudio);
-        document.removeEventListener('touchstart', resumeAudio);
+        ctx.resume().catch(() => {});
       }
     };
-    document.addEventListener('click', resumeAudio);
-    document.addEventListener('touchstart', resumeAudio);
+    document.addEventListener('pointerdown', resumeAudio, { passive: true });
+    document.addEventListener('touchstart', resumeAudio, { passive: true });
+    document.addEventListener('click', resumeAudio, { passive: true });
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   return ctx;
 }
 
 function getSettings() {
-  try {
-    const val = localStorage.getItem('minepath_settings');
-    if (!val || val === 'null' || val === 'undefined') return { bgm: true, sfx: true };
-    const parsed = JSON.parse(val);
-    return parsed !== null && typeof parsed === 'object' ? parsed : { bgm: true, sfx: true };
-  } catch {
-    return { bgm: true, sfx: true };
-  }
+  return settingsStore.getSettings();
 }
 
 function playTone(freq, duration, type = 'sine', gainVal = 0.3, delay = 0) {
-  if (!getSettings().sfx) return;
+  if (!getSettings().sfx) return null;
   const c = getCtx();
   const osc = c.createOscillator();
   const g = c.createGain();
@@ -89,11 +102,11 @@ function playTone(freq, duration, type = 'sine', gainVal = 0.3, delay = 0) {
   g.connect(masterGain);
   osc.type = type;
   osc.frequency.setValueAtTime(freq, c.currentTime + delay);
-  g.gain.setValueAtTime(gainVal, c.currentTime + delay);
+  g.gain.setValueAtTime(Math.max(0.001, gainVal), c.currentTime + delay);
   g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + delay + duration);
   osc.start(c.currentTime + delay);
   osc.stop(c.currentTime + delay + duration);
-  return osc; // Return for GC tracking
+  return osc;
 }
 
 function playFreqSeq(freqs, noteDuration, type = 'square', gainVal = 0.2) {
@@ -108,13 +121,33 @@ export const audio = {
     getCtx();
   },
 
+  vibrate(pattern) {
+    if (!getSettings().vibration) return;
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      try {
+        navigator.vibrate(pattern);
+      } catch {
+        // Ignore unsupported vibration failures
+      }
+    }
+  },
+
+  cancelTransientSfx() {
+    if (explosionTromboneId) {
+      clearTimeout(explosionTromboneId);
+      explosionTromboneId = null;
+    }
+  },
+
   setMasterVolume(val) {
-    if (!masterGain) getCtx();
-    masterGain.gain.setTargetAtTime(val, getCtx().currentTime, 0.05);
+    currentMasterVolume = Math.max(0, Math.min(1, Number(val) || 0));
+    const c = getCtx();
+    if (masterGain) {
+      masterGain.gain.setTargetAtTime(currentMasterVolume, c.currentTime, 0.05);
+    }
   },
 
   safeTap() {
-    // Pro Glass Click
     playTone(1200, 0.05, 'sine', 0.15);
     playTone(1800, 0.03, 'sine', 0.1, 0.02);
   },
@@ -122,8 +155,9 @@ export const audio = {
   mineExplosion() {
     const c = getCtx();
     if (!getSettings().sfx) return;
-    // Boom
-    const buf = c.createBuffer(1, c.sampleRate * 0.5, c.sampleRate);
+    this.cancelTransientSfx();
+
+    const buf = c.createBuffer(1, Math.floor(c.sampleRate * 0.5), c.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < data.length; i++) {
       data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2);
@@ -136,8 +170,9 @@ export const audio = {
     src.connect(g);
     g.connect(masterGain);
     src.start();
-    // Sad trombone
-    setTimeout(() => {
+
+    explosionTromboneId = setTimeout(() => {
+      explosionTromboneId = null;
       playFreqSeq([440, 415, 392, 349], 0.2, 'sawtooth', 0.15);
     }, 400);
   },
@@ -169,10 +204,10 @@ export const audio = {
   windGust() {
     if (!getSettings().sfx) return;
     const c = getCtx();
-    const buf = c.createBuffer(1, c.sampleRate * 0.4, c.sampleRate);
+    const buf = c.createBuffer(1, Math.floor(c.sampleRate * 0.4), c.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < data.length; i++) {
-      data[i] = (Math.random() * 2 - 1) * 0.3 * Math.sin(i / data.length * Math.PI);
+      data[i] = (Math.random() * 2 - 1) * 0.3 * Math.sin((i / data.length) * Math.PI);
     }
     const src = c.createBufferSource();
     src.buffer = buf;
@@ -185,29 +220,34 @@ export const audio = {
   },
 
   peek() {
-    // Pro Glass Ping
     playTone(900, 0.1, 'sine', 0.1);
     playTone(1400, 0.08, 'sine', 0.05, 0.05);
   },
 
   startBackground(force = false) {
-    if (isTransitioning && !force) return;
-    if (audio._fadeOutTimer) {
-      clearTimeout(audio._fadeOutTimer);
-      audio._fadeOutTimer = null;
-      if (bgGain) {
-        const c = getCtx();
-        bgGain.gain.cancelScheduledValues(c.currentTime);
-        bgGain.gain.setValueAtTime(bgGain.gain.value, c.currentTime);
-        bgGain.gain.linearRampToValueAtTime(0.12, c.currentTime + 0.5);
-      }
+    if (!getSettings().bgm) {
+      this.stopBackground();
       return;
     }
+    if (force) clearTransitionTimers();
+
+    if (fadeOutTimerId) {
+      clearTimeout(fadeOutTimerId);
+      fadeOutTimerId = null;
+      if (bgGain && bgPlaying) {
+        const c = getCtx();
+        bgGain.gain.cancelScheduledValues(c.currentTime);
+        bgGain.gain.setValueAtTime(Math.max(0.001, bgGain.gain.value), c.currentTime);
+        bgGain.gain.linearRampToValueAtTime(0.12, c.currentTime + 0.5);
+        return;
+      }
+    }
+
     if (bgPlaying) return;
-    if (!getSettings().bgm) return;
+    this.stopEndlessBackground();
+
     const c = getCtx();
     bgPlaying = true;
-
     bgGain = c.createGain();
     bgGain.gain.value = 0.12;
     bgGain.connect(masterGain);
@@ -233,7 +273,7 @@ export const audio = {
         494, 494, 587, 0, 698, 587, 494, 0,
         587, 698, 784, 784, 740, 698, 587, 0,
         494, 587, 698, 784, 587, 0, 494, 0,
-      ]
+      ],
     ];
 
     const bassline = [
@@ -243,20 +283,18 @@ export const audio = {
       196, 0, 131, 0, 0, 0, 196, 0,
     ];
 
-    let loopId = null;
     let startTime = c.currentTime;
 
     function scheduleLoop() {
-      if (!bgPlaying) return;
-      const c = getCtx();
-      if (c.state === 'suspended') {
-        startTime = c.currentTime;
-        audio._bgLoopId = setTimeout(scheduleLoop, 100);
+      if (!bgPlaying || !getSettings().bgm) return;
+      const cNow = getCtx();
+      if (cNow.state === 'suspended') {
+        startTime = cNow.currentTime;
+        bgLoopTimeoutId = setTimeout(scheduleLoop, 150);
         return;
       }
 
-      // GC Pass: Remove nodes that are no longer strictly in the future
-      bgNodes = bgNodes.filter(n => {
+      bgNodes = bgNodes.filter((n) => {
         try { return n.context.currentTime < n._stopTime; } catch { return false; }
       });
 
@@ -265,8 +303,8 @@ export const audio = {
 
       melody.forEach((freq, i) => {
         if (freq > 0) {
-          const osc = c.createOscillator();
-          const g = c.createGain();
+          const osc = cNow.createOscillator();
+          const g = cNow.createGain();
           osc.connect(g);
           g.connect(bgGain);
           osc.type = 'square';
@@ -284,8 +322,8 @@ export const audio = {
 
       bassline.forEach((freq, i) => {
         if (freq > 0) {
-          const osc = c.createOscillator();
-          const g = c.createGain();
+          const osc = cNow.createOscillator();
+          const g = cNow.createGain();
           osc.connect(g);
           g.connect(bgGain);
           osc.type = 'triangle';
@@ -302,41 +340,47 @@ export const audio = {
       });
 
       startTime += loopDuration;
-      loopId = setTimeout(scheduleLoop, (loopDuration - 0.5) * 1000);
+      bgLoopTimeoutId = setTimeout(scheduleLoop, Math.max(500, (loopDuration - 0.5) * 1000));
     }
 
     scheduleLoop();
-    audio._bgLoopId = loopId;
   },
 
   fadeInBackground() {
-    isTransitioning = true;
+    clearTransitionTimers();
+    const myToken = transitionToken;
     this.fadeOutBackground();
     this.stopEndlessBackground();
-    setTimeout(() => {
+
+    transitionTimeoutId = setTimeout(() => {
+      transitionTimeoutId = null;
+      if (myToken !== transitionToken) return;
       this.stopBackground();
-      this.startBackground(true);
+      if (!getSettings().bgm) return;
+      this.startBackground(false);
       if (bgGain) {
         const c = getCtx();
         bgGain.gain.cancelScheduledValues(c.currentTime);
-        bgGain.gain.setValueAtTime(0, c.currentTime);
+        bgGain.gain.setValueAtTime(0.001, c.currentTime);
         bgGain.gain.linearRampToValueAtTime(0.12, c.currentTime + 0.5);
       }
-      setTimeout(() => { isTransitioning = false; }, 500);
-    }, 550);
+      transitionDoneTimeoutId = setTimeout(() => {
+        transitionDoneTimeoutId = null;
+      }, 500);
+    }, 350);
   },
 
   fadeOutBackground() {
     if (bgGain && bgPlaying) {
-      if (audio._fadeOutTimer) clearTimeout(audio._fadeOutTimer);
+      if (fadeOutTimerId) clearTimeout(fadeOutTimerId);
       const c = getCtx();
       bgGain.gain.cancelScheduledValues(c.currentTime);
-      bgGain.gain.setValueAtTime(bgGain.gain.value, c.currentTime);
-      bgGain.gain.linearRampToValueAtTime(0.001, c.currentTime + 0.5);
-      audio._fadeOutTimer = setTimeout(() => {
+      bgGain.gain.setValueAtTime(Math.max(0.001, bgGain.gain.value), c.currentTime);
+      bgGain.gain.linearRampToValueAtTime(0.001, c.currentTime + 0.35);
+      fadeOutTimerId = setTimeout(() => {
+        fadeOutTimerId = null;
         this.stopBackground();
-        audio._fadeOutTimer = null;
-      }, 500);
+      }, 350);
     } else {
       this.stopBackground();
     }
@@ -344,28 +388,34 @@ export const audio = {
 
   stopBackground() {
     bgPlaying = false;
-    if (audio._fadeOutTimer) {
-      clearTimeout(audio._fadeOutTimer);
-      audio._fadeOutTimer = null;
+    if (fadeOutTimerId) {
+      clearTimeout(fadeOutTimerId);
+      fadeOutTimerId = null;
     }
-    if (audio._bgLoopId) clearTimeout(audio._bgLoopId);
-    
+    if (bgLoopTimeoutId) {
+      clearTimeout(bgLoopTimeoutId);
+      bgLoopTimeoutId = null;
+    }
+
     if (bgGain) {
       const c = getCtx();
       bgGain.gain.cancelScheduledValues(c.currentTime);
-      bgGain.gain.setValueAtTime(bgGain.gain.value, c.currentTime);
+      bgGain.gain.setValueAtTime(Math.max(0.001, bgGain.gain.value), c.currentTime);
       bgGain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.1);
     }
-    
+
     const oldNodes = bgNodes;
     bgNodes = [];
     setTimeout(() => {
-      oldNodes.forEach(n => { try { n.stop(); } catch {} });
+      oldNodes.forEach((n) => {
+        try { n.stop(); } catch { /* already stopped */ }
+      });
     }, 150);
     bgGain = null;
   },
 
   gameOver() {
+    clearTransitionTimers();
     this.fadeOutBackground();
     this.stopEndlessBackground();
     this.mineExplosion();
@@ -397,7 +447,7 @@ export const audio = {
   eggHatch() {
     if (!getSettings().sfx) return;
     const c = getCtx();
-    const buf = c.createBuffer(1, c.sampleRate * 0.15, c.sampleRate);
+    const buf = c.createBuffer(1, Math.floor(c.sampleRate * 0.15), c.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < data.length; i++) {
       data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2);
@@ -429,25 +479,29 @@ export const audio = {
   },
 
   startEndlessBackground(force = false) {
-    if (isTransitioning && !force) return;
-    if (audio._endlessFadeOutTimer) {
-      clearTimeout(audio._endlessFadeOutTimer);
-      audio._endlessFadeOutTimer = null;
-      if (bgEndlessGain) {
-        const c = getCtx();
-        bgEndlessGain.gain.cancelScheduledValues(c.currentTime);
-        bgEndlessGain.gain.setValueAtTime(bgEndlessGain.gain.value, c.currentTime);
-        bgEndlessGain.gain.linearRampToValueAtTime(0.12, c.currentTime + 0.5);
-      }
+    if (force) clearTransitionTimers();
+    if (!getSettings().bgm) {
+      this.stopEndlessBackground();
       return;
     }
-    if (bgEndlessPlaying) return;
-    if (!getSettings().bgm) return;
-    const c = getCtx();
-    bgEndlessPlaying = true;
 
+    if (endlessFadeOutTimerId) {
+      clearTimeout(endlessFadeOutTimerId);
+      endlessFadeOutTimerId = null;
+      if (bgEndlessGain && bgEndlessPlaying) {
+        const c = getCtx();
+        bgEndlessGain.gain.cancelScheduledValues(c.currentTime);
+        bgEndlessGain.gain.setValueAtTime(Math.max(0.001, bgEndlessGain.gain.value), c.currentTime);
+        bgEndlessGain.gain.linearRampToValueAtTime(0.12, c.currentTime + 0.5);
+        return;
+      }
+    }
+
+    if (bgEndlessPlaying) return;
     this.stopBackground();
 
+    const c = getCtx();
+    bgEndlessPlaying = true;
     bgEndlessGain = c.createGain();
     bgEndlessGain.gain.value = 0.12;
     bgEndlessGain.connect(masterGain);
@@ -458,20 +512,18 @@ export const audio = {
     const melody = [659, 659, 784, 0, 880, 784, 659, 0, 523, 523, 659, 0, 784, 659, 523, 0];
     const bassline = [165, 0, 165, 0, 196, 0, 196, 0, 131, 0, 131, 0, 165, 0, 165, 0];
 
-    let loopId = null;
     let startTime = c.currentTime;
 
     function scheduleLoop() {
-      if (!bgEndlessPlaying) return;
-      const c = getCtx();
-      if (c.state === 'suspended') {
-        startTime = c.currentTime;
-        audio._bgEndlessLoopId = setTimeout(scheduleLoop, 100);
+      if (!bgEndlessPlaying || !getSettings().bgm) return;
+      const cNow = getCtx();
+      if (cNow.state === 'suspended') {
+        startTime = cNow.currentTime;
+        bgEndlessLoopTimeoutId = setTimeout(scheduleLoop, 150);
         return;
       }
 
-      // GC Pass: Only keep active nodes
-      bgEndlessNodes = bgEndlessNodes.filter(n => {
+      bgEndlessNodes = bgEndlessNodes.filter((n) => {
         try { return n.context.currentTime < n._stopTime; } catch { return false; }
       });
 
@@ -479,8 +531,8 @@ export const audio = {
 
       melody.forEach((freq, i) => {
         if (freq > 0) {
-          const osc = c.createOscillator();
-          const g = c.createGain();
+          const osc = cNow.createOscillator();
+          const g = cNow.createGain();
           osc.connect(g);
           g.connect(bgEndlessGain);
           osc.type = 'square';
@@ -498,8 +550,8 @@ export const audio = {
 
       bassline.forEach((freq, i) => {
         if (freq > 0) {
-          const osc = c.createOscillator();
-          const g = c.createGain();
+          const osc = cNow.createOscillator();
+          const g = cNow.createGain();
           osc.connect(g);
           g.connect(bgEndlessGain);
           osc.type = 'triangle';
@@ -516,14 +568,14 @@ export const audio = {
       });
 
       for (let i = 0; i < melody.length; i++) {
-        const buf = c.createBuffer(1, c.sampleRate * 0.02, c.sampleRate);
+        const buf = cNow.createBuffer(1, Math.floor(cNow.sampleRate * 0.02), cNow.sampleRate);
         const data = buf.getChannelData(0);
         for (let j = 0; j < data.length; j++) {
           data[j] = Math.random() * 2 - 1;
         }
-        const src = c.createBufferSource();
+        const src = cNow.createBufferSource();
         src.buffer = buf;
-        const gNoise = c.createGain();
+        const gNoise = cNow.createGain();
         src.connect(gNoise);
         gNoise.connect(bgEndlessGain);
         const t = startTime + i * beat;
@@ -537,33 +589,37 @@ export const audio = {
       }
 
       startTime += loopDuration;
-      loopId = setTimeout(scheduleLoop, (loopDuration - 0.5) * 1000);
+      bgEndlessLoopTimeoutId = setTimeout(scheduleLoop, Math.max(400, (loopDuration - 0.5) * 1000));
     }
 
     scheduleLoop();
-    audio._bgEndlessLoopId = loopId;
   },
 
   stopEndlessBackground() {
     bgEndlessPlaying = false;
-    if (audio._endlessFadeOutTimer) {
-      clearTimeout(audio._endlessFadeOutTimer);
-      audio._endlessFadeOutTimer = null;
+    if (endlessFadeOutTimerId) {
+      clearTimeout(endlessFadeOutTimerId);
+      endlessFadeOutTimerId = null;
     }
-    if (audio._bgEndlessLoopId) clearTimeout(audio._bgEndlessLoopId);
-    
+    if (bgEndlessLoopTimeoutId) {
+      clearTimeout(bgEndlessLoopTimeoutId);
+      bgEndlessLoopTimeoutId = null;
+    }
+
     if (bgEndlessGain) {
       const c = getCtx();
       bgEndlessGain.gain.cancelScheduledValues(c.currentTime);
-      bgEndlessGain.gain.setValueAtTime(bgEndlessGain.gain.value, c.currentTime);
-      bgEndlessGain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.5);
+      bgEndlessGain.gain.setValueAtTime(Math.max(0.001, bgEndlessGain.gain.value), c.currentTime);
+      bgEndlessGain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.25);
     }
-    
+
     const oldNodes = bgEndlessNodes;
     bgEndlessNodes = [];
     setTimeout(() => {
-      oldNodes.forEach(n => { try { n.stop(); } catch {} });
-    }, 550);
+      oldNodes.forEach((n) => {
+        try { n.stop(); } catch { /* already stopped */ }
+      });
+    }, 300);
     bgEndlessGain = null;
   },
 };

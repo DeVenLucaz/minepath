@@ -1,45 +1,30 @@
-import React, { useMemo } from 'react';
 import { gameStore } from '../store/gameStore';
 import PetSVG from './PetSVG';
-import { BackIcon, SeedIcon } from './Icons';
+import { Sprite } from './Sprite';
+import { BackIcon, HelpIcon } from './Icons';
 
-const TITLE_PALETTES = {
-  SHOP:     ['#FFFFFF'],
-  SCORES:   ['#FFFFFF'],
-  SETTINGS: ['#FFFFFF'],
-  FEATS:    ['#FFFFFF'],
-  DEFAULT:  ['#FFFFFF'],
-};
-
-function BubblyTitle({ text, palette }) {
-  const colors = palette || TITLE_PALETTES.DEFAULT;
-  return (
-    <div className="topbar-title">
-      {text.split('').map((char, i) => (
-        <span
-          key={i}
-          className="topbar-title-letter"
-          style={{ color: colors[i % colors.length] }}
-        >
-          {char}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-export default function TopBar({ title, onBack, showSeeds = true, mood = 'normal' }) {
-  const seeds = gameStore.getSeeds();
-  const palette = TITLE_PALETTES[title.toUpperCase()] || TITLE_PALETTES.DEFAULT;
-  const equippedPet = useMemo(() => gameStore.getEquippedPet(), []);
+export default function TopBar({
+  title,
+  onBack,
+  showSeeds = true,
+  seeds: seedsProp = null,
+  mood = 'normal',
+  petOverride = undefined,
+  onHelp = null,
+}) {
+  const seeds = seedsProp !== null ? seedsProp : gameStore.getSeeds();
+  const equippedPet = petOverride !== undefined ? petOverride : gameStore.getEquippedPet();
 
   return (
-    <div className="topbar w-full flex items-center justify-between" style={{ zIndex: 100 }}>
-      <div className="flex-1 flex justify-start min-w-0">
-        <button 
+    <div className="topbar w-full flex items-center justify-between gap-2">
+      <div className="flex items-center justify-start min-w-0 shrink-0">
+        <button
           type="button"
-          className="topbar-back shrink-0" 
-          onClick={(e) => { e.stopPropagation(); onBack && onBack(); }}
+          className="topbar-back shrink-0"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (onBack) onBack();
+          }}
           onPointerDown={(e) => e.stopPropagation()}
         >
           <BackIcon size={16} className="mr-1" />
@@ -47,25 +32,38 @@ export default function TopBar({ title, onBack, showSeeds = true, mood = 'normal
         </button>
       </div>
 
-      <div className="flex-[2] flex justify-center min-w-0 px-2">
-        <BubblyTitle text={title} palette={palette} />
+      <div className="flex-1 flex justify-center min-w-0 px-1">
+        <div className="topbar-title truncate">{title}</div>
       </div>
 
-      <div className="flex-1 flex items-center justify-end gap-3 min-w-0">
+      <div className="flex items-center justify-end gap-2 shrink-0">
         {showSeeds && (
           <div className="topbar-seeds">
-            <SeedIcon size={16} className="topbar-seeds-icon text-gold" />
+            <Sprite sheet="items" frame="seed" size={18} />
             <span className="topbar-seeds-val">{seeds}</span>
           </div>
         )}
 
         {equippedPet && (
-          <div className="w-10 h-10 bg-white/5 rounded-full border border-white/10 flex items-center justify-center overflow-hidden backdrop-blur-md">
-            <PetSVG petId={equippedPet} size={32} mood={mood} />
+          <div className="w-9 h-9 bg-white/15 rounded-full border-2 border-amber-300/40 flex items-center justify-center overflow-hidden shadow-md">
+            <PetSVG petId={equippedPet} size={30} mood={mood} />
           </div>
         )}
-        
-        {!equippedPet && !showSeeds && <div className="topbar-seeds-spacer" />}
+
+        {onHelp && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onHelp();
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 border-2 border-white/25 flex items-center justify-center text-white shadow-md active:scale-90 transition-transform"
+            aria-label="Help"
+          >
+            <HelpIcon size={17} />
+          </button>
+        )}
       </div>
     </div>
   );

@@ -103,7 +103,7 @@ export const SKILLS = [
     path: 'skin',
     skinId: 'space',
     name: 'Orbit Scan',
-    description: 'Reveal powerup reveals 2 extra tiles',
+    description: 'Adds +2 tile radius to the Reveal powerup',
     rarity: 'rare',
     cost: 8,
     icon: '🔭'
@@ -134,7 +134,7 @@ export const SKILLS = [
     path: 'skin',
     skinId: 'ninja',
     name: 'Smoke Bomb',
-    description: 'Long press peek costs 0 seeds once every 3 peeks',
+    description: 'Long-press peek costs 0 seconds once every 3 peeks',
     rarity: 'rare',
     cost: 11,
     icon: '💨'

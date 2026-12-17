@@ -1,85 +1,161 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { gameStore } from '../store/gameStore';
 import { playerStore } from '../store/playerStore';
+import { BUILDING_CAPS } from '../store/hubStore';
 import { audio } from '../audio/engine';
 import { PETS } from '../data/pets';
 import TopBar from './TopBar';
 import HelpModal from './HelpModal';
 import RewardModal from './RewardModal';
 import PetSVG from './PetSVG';
-import { SeedIcon, HubIcon, CarouselIcon, EggIcon, GemIcon, GiftIcon, CheckIcon, StarIcon } from './Icons';
+import { Sprite } from './Sprite';
+import { GiftIcon, GemIcon } from './Icons';
 
-const STARS = Array.from({ length: 20 }, (_, i) => ({
+function syncStoredEggs(now) {
+  const stored = gameStore.getEggs();
+  let changed = false;
+  const next = stored.map((egg) => {
+    if (egg.status === 'incubating' && now >= egg.hatchTime) {
+      changed = true;
+      return { ...egg, status: 'ready' };
+    }
+    return egg;
+  });
+  if (changed) gameStore.updateEggs(next);
+  return next;
+}
+
+function rollEggReward(eggType, abilityPower) {
+  if (eggType === 'golden_egg') {
+    const unlocked = gameStore.getUnlockedPets();
+    const available = PETS.filter((p) => !unlocked.includes(p.id));
+    const roll = Math.random();
+    let targetRarity = 'common';
+    if (roll < 0.1) targetRarity = 'epic';
+    else if (roll < 0.3) targetRarity = 'rare';
+
+    let pool = available.filter((p) => p.rarity === targetRarity);
+    if (pool.length === 0) pool = available;
+
+    if (pool.length > 0) {
+      const reward = pool[Math.floor(Math.random() * pool.length)];
+      gameStore.unlockPet(reward.id, { fromShop: false });
+      return {
+        kind: 'pet',
+        petId: reward.id,
+        title: 'NEW PET UNLOCKED!',
+        msg: `Hatched a ${reward.rarity} companion: ${reward.name}! Check the Shop Pets tab to equip.`,
+        feathers: 0,
+      };
+    }
+
+    const seedsReward = Math.floor(1000 * abilityPower);
+    gameStore.addSeeds(seedsReward);
+    return {
+      kind: 'golden_seed',
+      title: 'EGG HATCHED!',
+      msg: `All pets owned! You gained ${seedsReward} Seeds instead.`,
+      feathers: 0,
+    };
+  }
+
+  if (eggType === 'blue_egg') {
+    const unlocked = gameStore.getUnlockedPets();
+    let outcome;
+    if (unlocked.length > 0) {
+      const target = unlocked[Math.floor(Math.random() * unlocked.length)];
+      const petObj = PETS.find((p) => p.id === target);
+      const newLvl = gameStore.upgradePet(target);
+      outcome = {
+        kind: 'pet',
+        petId: target,
+        title: 'PET UPGRADED!',
+        msg: `Upgraded ${petObj ? petObj.name : target} to Level ${newLvl}!`,
+        feathers: 0,
+      };
+    } else {
+      const seedsReward = Math.floor(300 * abilityPower);
+      gameStore.addSeeds(seedsReward);
+      outcome = {
+        kind: 'seed',
+        title: 'EGG HATCHED!',
+        msg: `No pets yet — gained ${seedsReward} Seeds!`,
+        feathers: 0,
+      };
+    }
+
+    if (Math.random() < 0.4) {
+      const fAmt = Math.floor(Math.random() * 3) + 2;
+      playerStore.addFeathers(fAmt);
+      outcome.feathers = fAmt;
+      outcome.msg += ` +${fAmt} Bonus Feathers!`;
+    }
+    return outcome;
+  }
+
+  const seedsReward = Math.floor((100 + Math.random() * 200) * abilityPower);
+  gameStore.addSeeds(seedsReward);
+  let bonusF = 0;
+  let msg = `Found ${seedsReward} Seeds inside!`;
+  if (Math.random() < 0.2) {
+    bonusF = Math.floor(Math.random() * 2) + 1;
+    playerStore.addFeathers(bonusF);
+    msg += ` +${bonusF} Bonus Feather(s)!`;
+  }
+  return {
+    kind: 'seed',
+    title: 'BROWN EGG BURST!',
+    msg,
+    feathers: bonusF,
+  };
+}
+
+const STARS = Array.from({ length: 18 }, (_, i) => ({
   id: i,
   left: `${(i * 43.3 + 7) % 100}%`,
-  top:  `${(i * 57.7 + 13) % 100}%`,
+  top: `${(i * 57.7 + 13) % 100}%`,
   size: `${(i % 3) + 2}px`,
   delay: `${(i * 0.31) % 3}s`,
-  dur:   `${2 + (i % 4) * 0.4}s`,
+  dur: `${2 + (i % 4) * 0.4}s`,
 }));
 
-const getEggIcon = (eggType) => {
-  if (eggType === 'golden_egg') return <EggIcon size={44} className="text-gold mx-auto" style={{ filter: 'drop-shadow(0 0 8px rgba(251,191,36,0.6))' }} />;
-  if (eggType === 'blue_egg') return <EggIcon size={44} className="text-accent-blue mx-auto" style={{ filter: 'drop-shadow(0 0 8px rgba(59,130,246,0.6))' }} />;
-  return <EggIcon size={44} className="text-amber-800 mx-auto" style={{ filter: 'drop-shadow(0 0 8px rgba(139,92,26,0.4))' }} />;
-};
-
-
 export default function HubUpgradesScreen({ onBack }) {
-  const [seeds, setSeeds] = useState(0);
-  const [buildings, setBuildings] = useState({ silo: 0, nest: 0, playground: 0 });
-  const [eggs, setEggs] = useState([]);
+  const [seeds, setSeeds] = useState(() => gameStore.getSeeds());
+  const [buildings, setBuildings] = useState(() => gameStore.getBuildings());
+  const [eggs, setEggs] = useState(() => syncStoredEggs(Date.now()));
   const [hatchState, setHatchState] = useState({ index: null, stage: null, reward: null });
   const [showHelp, setShowHelp] = useState(false);
   const [rewardModal, setRewardModal] = useState({ open: false, title: '', message: '', emoji: null });
-  const [currentTime, setCurrentTime] = useState(Date.now());
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
+  const hatchTimersRef = useRef([]);
+
+  const clearHatchTimers = () => {
+    hatchTimersRef.current.forEach((id) => clearTimeout(id));
+    hatchTimersRef.current = [];
+  };
 
   useEffect(() => {
-    setSeeds(gameStore.getSeeds());
-    setBuildings(gameStore.getBuildings());
-    
-    // Heartbeat for real-time timers
     const timerInterval = setInterval(() => {
       const now = Date.now();
       setCurrentTime(now);
-
-      // Check egg statuses in real-time
-      setEggs(prevEggs => {
-        let updated = false;
-        const newEggs = prevEggs.map(egg => {
-          if (egg.status === 'incubating' && now >= egg.hatchTime) {
-            updated = true;
-            return { ...egg, status: 'ready' };
-          }
-          return egg;
-        });
-        if (updated) gameStore.updateEggs(newEggs);
-        return newEggs;
-      });
+      setEggs(syncStoredEggs(now));
     }, 1000);
 
-    // Initial egg load
-    const currentEggs = gameStore.getEggs();
-    const now = Date.now();
-    let updated = false;
-    const processedEggs = currentEggs.map(egg => {
-      if (egg.status === 'incubating' && now >= egg.hatchTime) {
-        updated = true;
-        return { ...egg, status: 'ready' };
-      }
-      return egg;
-    });
-    if (updated) gameStore.updateEggs(processedEggs);
-    setEggs(processedEggs);
-
-    return () => clearInterval(timerInterval);
+    return () => {
+      clearInterval(timerInterval);
+      clearHatchTimers();
+    };
   }, []);
 
   const handleUpgrade = (id) => {
-    const cost = (buildings[id] + 1) * 500;
+    const curLvl = buildings[id] || 0;
+    const cap = BUILDING_CAPS[id] || 10;
+    if (curLvl >= cap) return;
+    const cost = (curLvl + 1) * 500;
     if (gameStore.spendSeeds(cost)) {
       const newLvl = gameStore.upgradeBuilding(id);
-      setBuildings(prev => ({ ...prev, [id]: newLvl }));
+      setBuildings((prev) => ({ ...prev, [id]: newLvl }));
       setSeeds(gameStore.getSeeds());
       audio.powerupCollect();
     }
@@ -87,234 +163,234 @@ export default function HubUpgradesScreen({ onBack }) {
 
   const handleHatch = (index) => {
     const egg = eggs[index];
-    if (egg.status === 'ready' && hatchState.index === null) {
-      const buildings = gameStore.getBuildings();
-      const playgroundLvl = buildings.playground || 0;
-      const abilityPower = 1 + (playgroundLvl * 0.25);
-      let resultMsg = '';
-      let rewardEmoji = <GiftIcon size={64} className="text-primary mx-auto" />;
-      let title = 'EGG HATCHED!';
+    if (!egg || egg.status !== 'ready' || hatchState.index !== null) return;
 
-      if (egg.eggType === 'golden_egg') {
-        const unlocked = gameStore.getUnlockedPets();
-        const available = PETS.filter(p => !unlocked.includes(p.id));
-        const roll = Math.random();
-        let targetRarity = 'common';
-        if (roll < 0.1) targetRarity = 'epic';
-        else if (roll < 0.3) targetRarity = 'rare';
+    const currentBuildings = gameStore.getBuildings();
+    const playgroundLvl = currentBuildings.playground || 0;
+    const abilityPower = 1 + playgroundLvl * 0.25;
+    const rolled = rollEggReward(egg.eggType, abilityPower);
+    if (rolled.feathers > 0) audio.featherEarned();
 
-        let pool = available.filter(p => p.rarity === targetRarity);
-        if (pool.length === 0) pool = available;
+    let rewardEmoji = <GiftIcon size={64} className="text-gold mx-auto" />;
+    if (rolled.kind === 'pet' && rolled.petId) {
+      rewardEmoji = (
+        <div className="flex justify-center">
+          <PetSVG petId={rolled.petId} size={90} mood="happy" />
+        </div>
+      );
+    } else if (rolled.kind === 'golden_seed') {
+      rewardEmoji = <Sprite sheet="items" frame="golden_seed" size={72} />;
+    } else if (rolled.kind === 'seed') {
+      rewardEmoji = <Sprite sheet="items" frame="seed" size={72} />;
+    } else if (egg.eggType === 'blue_egg') {
+      rewardEmoji = <GemIcon size={64} className="text-accent-blue mx-auto" />;
+    }
 
-        if (pool.length > 0) {
-          const reward = pool[Math.floor(Math.random() * pool.length)];
-          gameStore.unlockPet(reward.id);
-          rewardEmoji = <div className="flex justify-center"><PetSVG petId={reward.id} size={96} mood="happy" /></div>;
-          resultMsg = `Hatched a ${reward.rarity} friend: ${reward.name}! Check your Shop.`;
-          title = 'NEW PET UNLOCKED!';
-        } else {
-          const seedsReward = Math.floor(1000 * abilityPower);
-          gameStore.addSeeds(seedsReward);
-          rewardEmoji = <SeedIcon size={64} className="text-gold mx-auto" />;
-          resultMsg = `All pets unlocked! You gained ${seedsReward} Seeds instead.`;
-        }
-      } else if (egg.eggType === 'blue_egg') {
-        const unlocked = gameStore.getUnlockedPets();
-        rewardEmoji = <GemIcon size={64} className="text-accent-blue mx-auto" />;
-        if (unlocked.length > 0) {
-          const target = unlocked[Math.floor(Math.random() * unlocked.length)];
-          const petObj = PETS.find(p => p.id === target);
-          const newLvl = gameStore.upgradePet(target);
-          resultMsg = `Upgraded ${petObj.name} to Level ${newLvl}! Ability boosted.`;
-          title = 'PET UPGRADED!';
-        } else {
-          const seedsReward = Math.floor(300 * abilityPower);
-          gameStore.addSeeds(seedsReward);
-          resultMsg = `No pets to upgrade. Gained ${seedsReward} Seeds!`;
-        }
-        if (Math.random() < 0.40) {
-          const fAmt = Math.floor(Math.random() * 3) + 2;
-          playerStore.addFeathers(fAmt);
-          audio.featherEarned();
-          resultMsg += ` Also found ${fAmt} Feathers!`;
-        }
-      } else {
-        const seedsReward = Math.floor((100 + Math.random() * 200) * abilityPower);
-        gameStore.addSeeds(seedsReward);
-        rewardEmoji = <SeedIcon size={64} className="text-gold mx-auto" />;
-        resultMsg = `Found ${seedsReward} Seeds inside!`;
-        title = 'BROWN EGG BURST!';
-        if (Math.random() < 0.20) {
-          const fAmt = Math.floor(Math.random() * 2) + 1;
-          playerStore.addFeathers(fAmt);
-          audio.featherEarned();
-          resultMsg += ` Also found ${fAmt} Feathers!`;
-        }
-      }
+    const resultMsg = rolled.msg;
+    const title = rolled.title;
 
-      // START HATCH SEQUENCE
-      setHatchState({ index, stage: 'shake', reward: rewardEmoji });
-      audio.eggHatch(); // For shake sound
+    // Consume egg immediately atomically with granting reward so no reload-duplication occurs
+    gameStore.removeEgg(index);
+    setSeeds(gameStore.getSeeds());
 
+    setHatchState({ index, stage: 'shake', reward: rewardEmoji });
+    audio.eggHatch();
+
+    clearHatchTimers();
+    hatchTimersRef.current.push(
       setTimeout(() => {
-        setHatchState(prev => ({ ...prev, stage: 'explode' }));
-        audio.obstacleScramble(); // For pop sound
-      }, 400);
-
+        setHatchState((prev) => ({ ...prev, stage: 'explode' }));
+        audio.obstacleScramble();
+      }, 380),
       setTimeout(() => {
-        setHatchState(prev => ({ ...prev, stage: 'reward' }));
-      }, 700);
-
+        setHatchState((prev) => ({ ...prev, stage: 'reward' }));
+      }, 680),
       setTimeout(() => {
-        setRewardModal({ open: true, title, message: resultMsg, emoji: rewardEmoji });
-        gameStore.removeEgg(index);
         setEggs(gameStore.getEggs());
-        setSeeds(gameStore.getSeeds());
+        setRewardModal({ open: true, title, message: resultMsg, emoji: rewardEmoji });
         setHatchState({ index: null, stage: null, reward: null });
         audio.levelComplete();
-      }, 1100);
-    }
+      }, 1050)
+    );
   };
 
   const getBuildingInfo = (id) => {
-    switch(id) {
-      case 'silo': return { name: 'Seed Silo', icon: SeedIcon, desc: 'Passively gathers seeds while you are away.' };
-      case 'nest': return { name: 'Hatchery Nest', icon: EggIcon, desc: 'Warm nests that speed up egg hatching and boost clear XP by +20%/lvl.' };
-      case 'playground': return { name: 'Pet Playground', icon: CarouselIcon, desc: 'Increases the power of pet abilities.' };
-      default: return { name: '', icon: null, desc: '' };
+    switch (id) {
+      case 'silo':
+        return {
+          name: 'Seed Silo',
+          desc: 'Gathers offline seeds & boosts level rewards (+10%/lvl).',
+        };
+      case 'nest':
+        return {
+          name: 'Training Nest',
+          desc: 'Speeds up egg hatching (-15%/lvl, max -90%), boosts clear XP (+20%/lvl) & slows timer.',
+        };
+      case 'playground':
+        return {
+          name: 'Pet Playground',
+          desc: 'Boosts pet power (+25%/lvl), tile seeds & bonus start powerup chance.',
+        };
+      default:
+        return { name: id, desc: '' };
     }
   };
 
   const getBuildingStat = (id, lvl) => {
-    switch(id) {
-      case 'silo': return `+${lvl * 10} seeds/hr`;
-      case 'nest': return `-${lvl * 15}% hatch time`;
-      case 'playground': return `+${lvl * 25}% power`;
-      default: return '';
+    switch (id) {
+      case 'silo':
+        return `+${lvl * 10} seeds/hr · +${lvl * 10}% loot`;
+      case 'nest':
+        return `-${Math.min(90, lvl * 15)}% hatch · +${lvl * 20}% XP`;
+      case 'playground':
+        return `+${lvl * 25}% pet power`;
+      default:
+        return '';
     }
   };
 
   const formatTime = (ms) => {
-    const sec = Math.ceil(ms / 1000);
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    if (h > 0) {
+      return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    }
     return `${m}:${s.toString().padStart(2, '0')}`;
   };
 
   return (
     <div className="hub-screen">
-      <div className="stars-bg">
-        {STARS.map(s => (
-          <div key={s.id} className="star" style={{
-            left: s.left, top: s.top,
-            width: s.size, height: s.size,
-            animationDelay: s.delay,
-            animationDuration: s.dur,
-          }}/>
+      <div className="stars-bg" aria-hidden="true">
+        {STARS.map((s) => (
+          <div
+            key={s.id}
+            className="star"
+            style={{
+              left: s.left,
+              top: s.top,
+              width: s.size,
+              height: s.size,
+              animationDelay: s.delay,
+              animationDuration: s.dur,
+            }}
+          />
         ))}
       </div>
 
-      <TopBar title="MY HUB" onBack={onBack} seeds={seeds} />
+      <TopBar title="MY HUB" onBack={onBack} seeds={seeds} onHelp={() => setShowHelp(true)} />
 
       <div className="hub-content">
-        {/* Buildings Section */}
-        <div className="sanctuary-section-title">Sanctuary Buildings</div>
+        <div className="sanctuary-section-title">Sanctuary Farm Buildings</div>
         <div className="sanctuary-grid">
-          {Object.entries(buildings).map(([id, lvl]) => {
+          {['silo', 'nest', 'playground'].map((id) => {
+            const lvl = buildings[id] || 0;
+            const cap = BUILDING_CAPS[id] || 10;
+            const isMax = lvl >= cap;
             const info = getBuildingInfo(id);
             const cost = (lvl + 1) * 500;
-            const Icon = info.icon;
             return (
               <div key={id} className="building-card">
                 <div className="building-icon">
-                  {Icon && <Icon size={40} className="text-secondary mx-auto" />}
+                  <Sprite sheet="buildings" frame={id} size={74} />
                 </div>
                 <div className="building-name">{info.name}</div>
                 <div className="building-desc">{info.desc}</div>
-                <div className="building-lvl">Level {lvl}</div>
+                <div className="building-lvl">
+                  Level {lvl} <span className="opacity-60 text-[10px]">/ {cap}</span>
+                </div>
                 <div className="building-stat">{getBuildingStat(id, lvl)}</div>
-                <button 
-                  className="building-upgrade-btn flex items-center justify-center gap-1.5"
-                  onClick={() => handleUpgrade(id)}
-                  disabled={seeds < cost}
-                >
-                  <span>UPGRADE</span>
-                  <span className="flex items-center gap-0.5">
-                    {cost}
-                    <SeedIcon size={12} className="text-gold" />
-                  </span>
-                </button>
+                {isMax ? (
+                  <div className="building-max-badge">MAXED</div>
+                ) : (
+                  <button
+                    type="button"
+                    className="building-upgrade-btn"
+                    onClick={() => handleUpgrade(id)}
+                    disabled={seeds < cost}
+                  >
+                    <span>UPGRADE</span>
+                    <span className="inline-flex items-center gap-1">
+                      {cost.toLocaleString()}
+                      <Sprite sheet="items" frame="seed" size={14} />
+                    </span>
+                  </button>
+                )}
               </div>
             );
           })}
         </div>
 
-        {/* Hatchery Section */}
         <div className="sanctuary-section-title">Hatchery & Eggs</div>
         <div className="hatchery-container">
           <div className="hatchery-list">
-            {eggs.length > 0 ? eggs.map((egg, i) => {
-              const isHatching = hatchState.index === i;
-              const timeLeft = Math.max(0, egg.hatchTime - currentTime);
+            {eggs.length > 0 ? (
+              eggs.map((egg, i) => {
+                const isHatching = hatchState.index === i;
+                const timeLeft = Math.max(0, egg.hatchTime - currentTime);
 
-              return (
-                <div key={i} className={`egg-card egg-type-${egg.eggType}`}>
-                  {egg.status === 'ready' && !isHatching && <div className="egg-indicator-dot" />}
-                  
-                  <div className="egg-name">{egg.eggType.replace('_', ' ')}</div>
-                  
-                  <div className={`egg-icon flex items-center justify-center ${isHatching ? `hatch-${hatchState.stage}` : ''}`} style={{ minHeight: '60px' }}>
-                    {isHatching && hatchState.stage === 'reward' ? hatchState.reward : getEggIcon(egg.eggType)}
-                  </div>
+                return (
+                  <div key={`${egg.eggType}-${i}`} className={`egg-card egg-type-${egg.eggType}`}>
+                    {egg.status === 'ready' && !isHatching && <div className="egg-indicator-dot" />}
 
-                  {egg.status === 'incubating' ? (
-                    <div className="egg-timer">{formatTime(timeLeft)}</div>
-                  ) : (
-                    <button 
-                      className="egg-ready-btn"
-                      onClick={() => handleHatch(i)}
-                      disabled={isHatching}
+                    <div className="egg-name">{egg.eggType.replace('_', ' ')}</div>
+
+                    <div
+                      className={`egg-icon flex items-center justify-center ${isHatching ? `hatch-${hatchState.stage}` : ''}`}
+                      style={{ minHeight: '64px' }}
                     >
-                      {isHatching ? '...' : 'HATCH!'}
-                    </button>
-                  )}
-                </div>
-              );
-            }) : (
-              <div className="egg-empty">No eggs found yet. Play levels to find them!</div>
+                      {isHatching && hatchState.stage === 'reward' ? (
+                        hatchState.reward
+                      ) : (
+                        <Sprite sheet="eggs" frame={egg.eggType} size={58} />
+                      )}
+                    </div>
+
+                    {egg.status === 'incubating' ? (
+                      <div className="egg-timer">{formatTime(timeLeft)}</div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="egg-ready-btn"
+                        onClick={() => handleHatch(i)}
+                        disabled={isHatching}
+                      >
+                        {isHatching ? 'HATCHING...' : 'HATCH!'}
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            ) : (
+              <div className="egg-empty">No eggs found yet. Complete levels to discover eggs!</div>
             )}
           </div>
         </div>
       </div>
 
-      <button 
-        onClick={() => setShowHelp(true)}
-        className="fixed bottom-[80px] right-4 w-8 h-8 bg-white/20 backdrop-blur-md border border-white/30 rounded-full flex items-center justify-center text-white font-black text-sm shadow-lg z-[110] active:scale-90 transition-transform"
-        aria-label="Help"
-      >
-        ?
-      </button>
-
-      {showHelp && (
-        <HelpModal
-          title="Hatchery Guide"
-          onClose={() => setShowHelp(false)}
-          content={[
-            { heading: 'Egg Slots', text: 'Place eggs in slots to incubate them. Each slot hatches one egg at a time.' },
-            { heading: 'Brown Eggs', text: 'Common eggs. Hatch for seeds with a 20% chance of bonus feathers.' },
-            { heading: 'Blue Eggs', text: 'Rarer eggs with a chance to upgrade your pet. 40% chance of bonus feathers.' },
-            { heading: 'Golden Eggs', text: 'Rare eggs that can unlock brand new pets.' },
-            { heading: 'Finding Eggs', text: 'Eggs drop randomly on level complete (40% chance). Higher levels give rarer eggs.' },
-          ]}
-        />
-      )}
+      <AnimatePresence>
+        {showHelp && (
+          <HelpModal
+            title="Sanctuary & Hatchery"
+            onClose={() => setShowHelp(false)}
+            content={[
+              { heading: 'Buildings', text: 'Upgrade your Silo for passive seeds & run loot, Training Nest for faster egg hatching & XP, and Playground to power up pets.' },
+              { heading: 'Brown Eggs', text: 'Common eggs (2h base). Hatch for seeds with a 20% chance of bonus Feathers.' },
+              { heading: 'Blue Eggs', text: 'Uncommon eggs (4h base) that upgrade an owned pet and have a 40% chance of Feathers.' },
+              { heading: 'Golden Eggs', text: 'Rare eggs (6h base) that hatch new companion pets!' },
+              { heading: 'Finding Eggs', text: 'Eggs drop with a 40% chance whenever you clear a campaign level.' },
+            ]}
+          />
+        )}
+      </AnimatePresence>
 
       <RewardModal
         isOpen={rewardModal.open}
         title={rewardModal.title}
         message={rewardModal.message}
         rewardEmoji={rewardModal.emoji}
-        onConfirm={() => setRewardModal({ ...rewardModal, open: false })}
+        onConfirm={() => setRewardModal((r) => ({ ...r, open: false }))}
       />
     </div>
   );
