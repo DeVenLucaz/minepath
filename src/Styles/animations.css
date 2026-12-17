@@ -53,8 +53,78 @@
 }
 
 @keyframes anim-idle-breathe {
-  0%, 100% { transform: scaleY(1); }
-  50% { transform: scaleY(1.04); }
+  0%, 100% { transform: scaleX(1.035) scaleY(0.965) rotate(-1deg); }
+  50% { transform: scaleX(0.975) scaleY(1.04) rotate(1.2deg); }
+}
+
+@keyframes mpLiveGhostFloat {
+  0%, 100% { transform: translate(0, 0px) rotate(-2deg); opacity: 0.94; }
+  50% { transform: translate(2px, -6px) rotate(3deg); opacity: 1; }
+}
+
+@keyframes mpLiveSpaceFloat {
+  0%, 100% { transform: translateY(0px) rotate(-3deg); }
+  50% { transform: translateY(-5px) rotate(3.5deg); }
+}
+
+@keyframes mpLiveNinjaStance {
+  0%, 100% { transform: scaleX(1.04) scaleY(0.95) rotate(-1.5deg); }
+  50% { transform: scaleX(0.97) scaleY(1.04) rotate(1deg); }
+}
+
+@keyframes mpLiveRoyalStrut {
+  0%, 100% { transform: scaleX(1.03) scaleY(0.97) rotate(-2deg); }
+  50% { transform: scaleX(0.98) scaleY(1.045) rotate(2deg); }
+}
+
+@keyframes mpTailGhostWag {
+  0%, 100% { transform: rotate(-11deg) skewX(-5deg); }
+  50% { transform: rotate(12deg) skewX(6deg); }
+}
+
+@keyframes mpTailNinjaFlutter {
+  0%, 100% { transform: rotate(-9deg) skewY(-4deg); }
+  50% { transform: rotate(11deg) skewY(5deg); }
+}
+
+@keyframes mpTailSparkyWag {
+  0% { transform: rotate(-14deg); }
+  100% { transform: rotate(15deg); }
+}
+
+@keyframes mpTailBunnWiggle {
+  0% { transform: rotate(-11deg) scale(0.96); }
+  100% { transform: rotate(12deg) scale(1.04); }
+}
+
+@keyframes mpPetBunnHop {
+  0%, 100% { transform: translateY(0) scaleX(1.06) scaleY(0.93); }
+  20% { transform: translateY(-6px) scaleX(0.95) scaleY(1.07); }
+  40% { transform: translateY(0) scaleX(1.05) scaleY(0.94); }
+  58% { transform: translateY(-4px) scaleX(0.96) scaleY(1.05); }
+  76% { transform: translateY(0) scaleX(1.03) scaleY(0.97); }
+}
+
+@keyframes mpPetBlueFlutter {
+  0%, 100% { transform: translateY(0px) scaleX(1.04) scaleY(0.96) rotate(-2.5deg); }
+  50% { transform: translateY(-5px) scaleX(0.95) scaleY(1.05) rotate(2.5deg); }
+}
+
+@keyframes mpPetWaddle {
+  0%, 100% { transform: scaleX(1.03) scaleY(0.97) rotate(-3deg); }
+  50% { transform: scaleX(0.97) scaleY(1.04) rotate(3deg); }
+}
+
+@keyframes mpGhostWispDrift {
+  0% { transform: translate(0, 0) scale(0.75); opacity: 0.7; }
+  60% { transform: translate(-7px, -9px) scale(1.1); opacity: 0.35; }
+  100% { transform: translate(-12px, -15px) scale(0.4); opacity: 0; }
+}
+
+@keyframes mpSpaceGlintSweep {
+  0%, 72% { transform: translate(-35%, -35%) rotate(25deg); opacity: 0; }
+  84% { opacity: 0.65; }
+  100% { transform: translate(45%, 45%) rotate(25deg); opacity: 0; }
 }
 
 @keyframes anim-moving {

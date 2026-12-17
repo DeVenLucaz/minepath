@@ -71,6 +71,29 @@
   z-index: 1;
 }
 
+.home-contact-shadow {
+  position: absolute;
+  bottom: 42px;
+  left: 44%;
+  transform: translateX(-50%);
+  width: 74px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(10, 15, 45, 0.45) 0%, transparent 72%);
+  pointer-events: none;
+}
+
+.home-pet-shadow {
+  position: absolute;
+  bottom: 39px;
+  right: 12px;
+  width: 34px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(10, 15, 45, 0.4) 0%, transparent 72%);
+  pointer-events: none;
+}
+
 .home-hero-actors {
   position: relative;
   z-index: 3;

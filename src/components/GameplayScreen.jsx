@@ -403,7 +403,7 @@ function Chicken({ skin, animState, position, cellW, cellH, gap = 3, isMagnetAct
   const size = Math.round(Math.min(cellW, cellH) * 1.08);
 
   let animClass = '';
-  if (animState === 'normal' || animState === 'idle') animClass = isDangerNear ? 'anim-shiver' : 'anim-idle-breathe';
+  if (animState === 'normal' || animState === 'idle') animClass = isDangerNear ? 'anim-shiver' : '';
   else if (animState === 'explode' || animState === 'death') animClass = 'anim-death';
   else if (animState === 'celebrate') animClass = 'anim-celebrate';
   else if (animState === 'moving' || animState === 'walk') animClass = 'anim-moving';

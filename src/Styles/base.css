@@ -84,11 +84,142 @@
   filter: saturate(0.85) drop-shadow(0 3px 6px rgba(127, 29, 29, 0.5));
 }
 
+.mp-live-stage {
+  transform-origin: 50% 90%;
+}
+
+.mp-rig-layer {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.mp-live-chicken--classic {
+  transform-origin: 50% 92%;
+  animation: anim-idle-breathe 1.9s ease-in-out infinite;
+}
+
+.mp-live-chicken--ghost {
+  transform-origin: 50% 60%;
+  animation: mpLiveGhostFloat 2.4s ease-in-out infinite;
+}
+
+.mp-live-chicken--space {
+  transform-origin: 50% 65%;
+  animation: mpLiveSpaceFloat 2.6s ease-in-out infinite;
+}
+
+.mp-live-chicken--ninja {
+  transform-origin: 50% 92%;
+  animation: mpLiveNinjaStance 1.5s ease-in-out infinite;
+}
+
+.mp-live-chicken--royal {
+  transform-origin: 50% 92%;
+  animation: mpLiveRoyalStrut 2.1s ease-in-out infinite;
+}
+
+.mp-tail-ghost {
+  animation: mpTailGhostWag 1.35s ease-in-out infinite;
+}
+
+.mp-tail-ninja {
+  animation: mpTailNinjaFlutter 0.72s ease-in-out infinite;
+}
+
+.mp-tail-sparky {
+  animation: mpTailSparkyWag 0.24s ease-in-out infinite alternate;
+}
+
+.mp-tail-bunn {
+  animation: mpTailBunnWiggle 0.36s ease-in-out infinite alternate;
+}
+
+.mp-ghost-wisps {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mp-ghost-wisp {
+  position: absolute;
+  left: 12%;
+  bottom: 14%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #E0F2FE 0%, #38BDF8 65%, transparent 100%);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+  animation: mpGhostWispDrift 1.6s ease-out infinite;
+}
+
+.mp-ghost-wisp--2 {
+  left: 18%;
+  bottom: 20%;
+  width: 6px;
+  height: 6px;
+  animation-delay: 0.75s;
+}
+
+.mp-space-glint {
+  position: absolute;
+  top: 22%;
+  left: 28%;
+  width: 46%;
+  height: 28%;
+  border-radius: 999px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mp-space-glint::after {
+  content: '';
+  position: absolute;
+  inset: -40% -20%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: mpSpaceGlintSweep 3.4s ease-in-out infinite;
+}
+
+.mp-royal-glint {
+  position: absolute;
+  top: 4%;
+  right: 26%;
+  font-size: 11px;
+  color: #FEF08A;
+  text-shadow: 0 0 6px #FACC15;
+  pointer-events: none;
+  animation: mascotSparkle 2.1s ease-in-out infinite;
+}
+
 .mp-pet--idle {
-  animation: petFloat 1.8s ease-in-out infinite alternate;
+  transform-origin: 50% 90%;
+  animation: mpPetWaddle 1.45s ease-in-out infinite;
+}
+
+.mp-live-pet--bunn_bunn {
+  transform-origin: 50% 92%;
+  animation: mpPetBunnHop 1.75s ease-in-out infinite;
+}
+
+.mp-live-pet--chick_blue {
+  transform-origin: 50% 75%;
+  animation: mpPetBlueFlutter 1.15s ease-in-out infinite;
+}
+
+.mp-live-pet--sparky {
+  transform-origin: 50% 92%;
+  animation: mpPetWaddle 1.2s ease-in-out infinite;
+}
+
+.mp-live-pet--chick_yellow,
+.mp-live-pet--chick_ninja {
+  transform-origin: 50% 92%;
+  animation: mpPetWaddle 1.5s ease-in-out infinite;
 }
 
 .mp-pet--happy {
+  transform-origin: 50% 92%;
   animation: mpBounceJoy 0.42s ease-in-out infinite alternate;
 }
 

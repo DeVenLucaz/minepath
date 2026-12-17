@@ -47,7 +47,6 @@ export default function SanctuaryScreen({
   const [equippedSkin] = useState(() => gameStore.getEquippedSkin());
   const [equippedPet] = useState(() => gameStore.getEquippedPet());
   const [isGolden, setIsGolden] = useState(() => gameStore.hasGoldenHomeMascot());
-  const [bounce, setBounce] = useState(false);
   const [tappedHappy, setTappedHappy] = useState(false);
   const [hasReadyEggs] = useState(() => {
     const eggs = gameStore.getEggs();
@@ -62,13 +61,11 @@ export default function SanctuaryScreen({
   const handleChickenClick = () => {
     audio.init();
     audio.safeTap();
-    setBounce(true);
     setTappedHappy(true);
     if (tapHappyTimerRef.current) clearTimeout(tapHappyTimerRef.current);
     tapHappyTimerRef.current = setTimeout(() => {
       tapHappyTimerRef.current = null;
       setTappedHappy(false);
-      setBounce(false);
     }, 600);
 
     if (isGolden) return;
@@ -84,10 +81,7 @@ export default function SanctuaryScreen({
   };
 
   useEffect(() => {
-    const bounceT = setInterval(() => setBounce((b) => !b), 1200);
-
     return () => {
-      clearInterval(bounceT);
       if (tapHappyTimerRef.current) clearTimeout(tapHappyTimerRef.current);
     };
   }, []);
@@ -147,8 +141,10 @@ export default function SanctuaryScreen({
         >
           <div className="home-pedestal" aria-hidden="true">
             <Sprite sheet="tiles" frame="meadow" size={146} style={{ opacity: 0.96 }} />
+            <div className="home-contact-shadow" />
+            {equippedPet && <div className="home-pet-shadow" />}
           </div>
-          <div className={`home-hero-actors ${bounce ? 'bounce-up' : 'bounce-down'}`}>
+          <div className={`home-hero-actors ${tappedHappy ? 'bounce-up' : 'bounce-down'}`}>
             <ChickenSVG
               skinId={equippedSkin}
               size={132}
