@@ -174,15 +174,24 @@ export const playerStore = {
 
   getDailyChallenge() {
     const today = new Date().toDateString();
-    const data = safeGet(STORAGE_KEYS.DAILY_CHALLENGE, { date: '', played: false, score: 0 });
-    return data && data.date === today ? data : { date: today, played: false, score: 0 };
+    const data = safeGet(STORAGE_KEYS.DAILY_CHALLENGE, {
+      date: '',
+      played: false,
+      completed: false,
+      score: 0,
+    });
+    return data && data.date === today
+      ? { played: Boolean(data.played), completed: Boolean(data.completed), score: Number(data.score) || 0, date: today }
+      : { date: today, played: false, completed: false, score: 0 };
   },
-  setDailyPlayed(score) {
+  setDailyPlayed(score, { completed = false } = {}) {
+    const prev = this.getDailyChallenge();
     const cleanScore = Number.isFinite(Number(score)) ? Math.max(0, Math.floor(Number(score))) : 0;
     safeSet(STORAGE_KEYS.DAILY_CHALLENGE, {
       date: new Date().toDateString(),
       played: true,
-      score: cleanScore,
+      completed: prev.completed || Boolean(completed),
+      score: Math.max(prev.score || 0, cleanScore),
     });
   },
 };

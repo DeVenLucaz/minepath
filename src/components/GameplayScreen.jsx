@@ -867,6 +867,7 @@ export default function GameplayScreen({
   const slowMoTimerRef = useRef(null);
   const magnetTimerRef = useRef(null);
   const revealTimerRef = useRef(null);
+  const elapsedPlayMsRef = useRef(0);
   const executeTileStepRef = useRef(null);
   const obstacleTimerRef = useRef(null);
   const hazardTimerRef = useRef(null);
@@ -888,8 +889,8 @@ export default function GameplayScreen({
   }, [onGameOver, onLevelComplete, onBack]);
 
   useEffect(() => {
-    pauseRef.current = showHelp || showDailyIntro;
-  }, [showHelp, showDailyIntro]);
+    pauseRef.current = frozen || showHelp || showDailyIntro;
+  }, [frozen, showHelp, showDailyIntro]);
 
   useEffect(() => {
     cellSizeRef.current = cellSize;
@@ -1025,8 +1026,11 @@ export default function GameplayScreen({
       const prevBest = gameStore.getBestLevel();
       const lvl = levelRef.current;
       const runTotal = runSeedsEarnedRef.current + tileSeedsCollectedRef.current;
-      setIsNewRecord(!isDaily && lvl > prevBest && lvl > 0);
+      setIsNewRecord(!isDaily && lvl > 1 && lvl - 1 > prevBest);
       setLevelSeeds(runTotal);
+
+      if (runTotal >= 100) gameStore.updateAchievement('seedSnatcher', true);
+      if (runTotal >= 500) gameStore.updateAchievement('bigHarvest', true);
 
       audio.gameOver();
 
@@ -1040,7 +1044,11 @@ export default function GameplayScreen({
         phaseLockRef.current = 'gameover';
         gamePhaseRef.current = 'gameover';
         setGamePhase('gameover');
-        propsRef.current.onGameOver({ level: lvl, seeds: runTotal });
+        propsRef.current.onGameOver({
+          level: lvl,
+          seeds: runTotal,
+          tileSeeds: tileSeedsCollectedRef.current,
+        });
       }, delay);
 
       endPhaseTimersRef.current.push(flashId, modalId);
@@ -1161,6 +1169,9 @@ export default function GameplayScreen({
 
       tileSeedsCollectedRef.current += amt;
       setTileSeedsCollected(tileSeedsCollectedRef.current);
+      const liveRunTotal = runSeedsEarnedRef.current + tileSeedsCollectedRef.current;
+      if (liveRunTotal >= 100) gameStore.updateAchievement('seedSnatcher', true);
+      if (liveRunTotal >= 500) gameStore.updateAchievement('bigHarvest', true);
       setSeeds((s) => s + amt);
       audio.seedCollect();
 
@@ -1335,11 +1346,15 @@ export default function GameplayScreen({
     gameStore.incrementAchievement('survivor', 1);
     gameStore.incrementAchievement('roadRunner', 1);
 
-    if (totalEarned >= 100) gameStore.updateAchievement('seedSnatcher', true);
-    if (totalEarned >= 500) gameStore.updateAchievement('bigHarvest', true);
-    if (lvl >= 10) gameStore.setAchievement('mineMaster');
-    if (lvl >= 20) gameStore.setAchievement('deepDigger');
-    if (timerMaxVal.current - timeLeft <= 15) gameStore.setAchievement('speedyClucker');
+    const cumulativeRunSeeds = runSeedsEarnedRef.current + totalEarned;
+    if (cumulativeRunSeeds >= 100) gameStore.updateAchievement('seedSnatcher', true);
+    if (cumulativeRunSeeds >= 500) gameStore.updateAchievement('bigHarvest', true);
+    if (!isDaily) {
+      if (lvl >= 5) gameStore.setAchievement('earlyBird');
+      if (lvl >= 10) gameStore.setAchievement('mineMaster');
+      if (lvl >= 20) gameStore.setAchievement('deepDigger');
+    }
+    if (elapsedPlayMsRef.current < 15000) gameStore.setAchievement('speedyClucker');
 
     runSeedsEarnedRef.current += totalEarned;
     setRunSeedsEarned(runSeedsEarnedRef.current);
@@ -1833,6 +1848,13 @@ export default function GameplayScreen({
       comboMultRef.current = 1;
       lastMoveTimeRef.current = 0;
       tileSeedsCollectedRef.current = 0;
+      elapsedPlayMsRef.current = 0;
+
+      if (!isDaily) {
+        if (lvl >= 5) gameStore.setAchievement('earlyBird');
+        if (lvl >= 10) gameStore.setAchievement('mineMaster');
+        if (lvl >= 20) gameStore.setAchievement('deepDigger');
+      }
 
       setActivePowerup(null);
       setPowerupTimer(0);
@@ -1906,6 +1928,7 @@ export default function GameplayScreen({
 
     timerRef.current = setInterval(() => {
       if (pauseRef.current || phaseLockRef.current !== 'playing') return;
+      elapsedPlayMsRef.current += 100;
       const diff = diffRef.current;
       const drainRate = diff ? diff.timerSpeed : 1;
       const slowFactor = slowMoRef.current ? 0.5 : 1;
@@ -2383,6 +2406,7 @@ export default function GameplayScreen({
           skinId={finalSkin}
           isNewRecord={isNewRecord}
           reason={gameOverReason}
+          isDaily={isDaily}
           onRetry={() => initLevel(finalStartLevel, { resetRun: true })}
           onHome={onBack}
         />

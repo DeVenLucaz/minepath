@@ -76,10 +76,10 @@ export const gameStore = {
 
   // Daily Challenge
   getDailyChallenge() { return playerStore.getDailyChallenge(); },
-  setDailyPlayed(score) {
+  setDailyPlayed(score, { completed = false } = {}) {
     const prev = playerStore.getDailyChallenge();
-    playerStore.setDailyPlayed(score);
-    if (!prev.played) {
+    playerStore.setDailyPlayed(score, { completed });
+    if (completed && !prev.completed) {
       this.incrementAchievement('dailyDevotee', 1);
     }
   },

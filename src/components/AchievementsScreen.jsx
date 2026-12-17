@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { gameStore } from '../store/gameStore';
+import { audio } from '../audio/engine';
 import { FEATS } from '../data/achievements';
 import TopBar from './TopBar';
 import HelpModal from './HelpModal';
@@ -95,6 +96,7 @@ function FeatBadge({ feat, done, progress, target }) {
 
 export default function AchievementsScreen({ onBack }) {
   const [achievements, setAchievements] = useState(gameStore.getAchievements());
+  const [seeds, setSeeds] = useState(() => gameStore.getSeeds());
   const [claimAnim, setClaimAnim] = useState(null);
   const [showHelp, setShowHelp] = useState(false);
   const claimTimerRef = useRef(null);
@@ -135,7 +137,9 @@ export default function AchievementsScreen({ onBack }) {
   const handleClaim = (feat) => {
     const ok = gameStore.claimFeat(feat.key, feat.reward);
     if (ok) {
+      audio.powerupCollect();
       setAchievements(gameStore.getAchievements());
+      setSeeds(gameStore.getSeeds());
       setClaimAnim(feat.key);
       if (claimTimerRef.current) clearTimeout(claimTimerRef.current);
       claimTimerRef.current = setTimeout(() => {
@@ -169,7 +173,8 @@ export default function AchievementsScreen({ onBack }) {
       <TopBar
         title="FEATS"
         onBack={onBack}
-        showSeeds={false}
+        showSeeds={true}
+        seeds={seeds}
         onHelp={() => setShowHelp(true)}
       />
 

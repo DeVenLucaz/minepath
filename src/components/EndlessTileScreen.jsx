@@ -197,12 +197,17 @@ export default function EndlessTileScreen({ onBack }) {
       s.chicken = { r: nr, c: nc };
       s.lavaElapsed = 0;
 
-      if (target.hasSeed) {
-        target.hasSeed = false;
+      const collectEndlessSeed = (tile) => {
+        if (!tile?.hasSeed) return;
+        tile.hasSeed = false;
         s.runSeeds += 1;
         gameStore.addSeeds(1);
+        if (s.runSeeds >= 100) gameStore.updateAchievement('seedSnatcher', true);
+        if (s.runSeeds >= 500) gameStore.updateAchievement('bigHarvest', true);
         audio.seedCollect();
-      }
+      };
+
+      collectEndlessSeed(target);
 
       // Ice hazard: 22% chance to glide 1 extra safe tile in same direction
       if (allowIceSlide && s.theme.hazard === 'ice' && Math.random() < 0.22) {
@@ -213,12 +218,7 @@ export default function EndlessTileScreen({ onBack }) {
           if (!slideTarget.isMine) {
             slideTarget.state = 'revealed';
             s.chicken = { r: sr, c: sc };
-            if (slideTarget.hasSeed) {
-              slideTarget.hasSeed = false;
-              s.runSeeds += 1;
-              gameStore.addSeeds(1);
-              audio.seedCollect();
-            }
+            collectEndlessSeed(slideTarget);
             flashHazard('ICE SLIP!');
           }
         }

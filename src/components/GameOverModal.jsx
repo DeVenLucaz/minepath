@@ -11,6 +11,7 @@ export default function GameOverModal({
   skinId = 'classic',
   isNewRecord = false,
   reason = 'mine',
+  isDaily = false,
 }) {
   return (
     <motion.div
@@ -58,10 +59,12 @@ export default function GameOverModal({
         </div>
 
         <div className="flex flex-col gap-2.5 w-full px-5 pb-5">
-          <button type="button" className="mo-btn mo-btn--retry" onClick={onRetry}>
-            <ReloadIcon size={18} />
-            <span>RETRY</span>
-          </button>
+          {!isDaily && (
+            <button type="button" className="mo-btn mo-btn--retry" onClick={onRetry}>
+              <ReloadIcon size={18} />
+              <span>RETRY</span>
+            </button>
+          )}
           <button type="button" className="mo-btn mo-btn--home" onClick={() => onHome()}>
             <HomeIcon size={18} />
             <span>HOME</span>

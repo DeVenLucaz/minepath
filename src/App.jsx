@@ -119,16 +119,24 @@ export default function App() {
   const handleGameOver = useCallback(
     (data) => {
       if (isDaily) {
-        gameStore.setDailyPlayed(data.seeds);
+        const alreadyPlayed = gameStore.getDailyChallenge().played;
+        if (!alreadyPlayed && data.tileSeeds > 0) {
+          gameStore.addSeeds(data.tileSeeds);
+        }
+        gameStore.setDailyPlayed(data.seeds, { completed: false });
+      } else {
+        if (data.tileSeeds > 0) {
+          gameStore.addSeeds(data.tileSeeds);
+        }
+        if (data.level > 1) {
+          gameStore.updateBestLevel(data.level - 1);
+        }
       }
       gameStore.addLeaderboardEntry({
         level: data.level,
         seeds: data.seeds,
         mode: isDaily ? 'daily' : 'classic',
       });
-      if (!isDaily) {
-        gameStore.updateBestLevel(data.level);
-      }
       const xpGained = data.level * 5;
       playerStore.addXP(xpGained);
       setSeedsVersion((v) => v + 1);
@@ -140,10 +148,10 @@ export default function App() {
   const handleLevelComplete = useCallback(
     (data) => {
       if (isDaily) {
-        const alreadyPlayed = gameStore.getDailyChallenge().played;
-        if (!alreadyPlayed) {
+        const alreadyCompleted = gameStore.getDailyChallenge().completed;
+        if (!alreadyCompleted) {
           gameStore.addSeeds(data.seeds);
-          gameStore.setDailyPlayed(data.seeds);
+          gameStore.setDailyPlayed(data.seeds, { completed: true });
           gameStore.addLeaderboardEntry({ level: data.level, seeds: data.seeds, mode: 'daily' });
           playerStore.addXP(Math.floor(data.level * 20));
         }
