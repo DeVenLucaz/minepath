@@ -127,6 +127,36 @@
   100% { transform: translate(45%, 45%) rotate(25deg); opacity: 0; }
 }
 
+@keyframes mpEyeBlink {
+  0%, 44%, 49%, 91%, 96%, 100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleY(0.15);
+  }
+  46.5%, 93.5% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scaleY(1);
+  }
+}
+
+@keyframes mpEyeGlance {
+  0%, 24% { transform: translate(0%, 0%); }
+  30%, 45% { transform: translate(1.2%, -0.3%); }
+  52%, 68% { transform: translate(-1.2%, 0.2%); }
+  74%, 100% { transform: translate(0%, 0%); }
+}
+
+@keyframes mpLegStepL {
+  0%, 48%, 100% { transform: translateY(0%) rotate(0deg); }
+  18% { transform: translateY(-2.4%) rotate(9deg); }
+  34% { transform: translateY(0%) rotate(0deg); }
+}
+
+@keyframes mpLegStepR {
+  0%, 50%, 100% { transform: translateY(0%) rotate(0deg); }
+  68% { transform: translateY(-2.4%) rotate(-9deg); }
+  84% { transform: translateY(0%) rotate(0deg); }
+}
+
 @keyframes anim-moving {
   0% { transform: scaleY(1) translateY(0); }
   30% { transform: scaleY(0.84) translateY(2px); }

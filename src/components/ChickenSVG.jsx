@@ -1,4 +1,4 @@
-import { Sprite } from './Sprite';
+import { Sprite, CharacterEyes } from './Sprite';
 
 const HERO_FRAME_BY_MOOD = {
   normal: 'idle',
@@ -14,17 +14,62 @@ const HERO_FRAME_BY_MOOD = {
 };
 
 const CHICKEN_RIGS = {
+  classic: {
+    bodyClip: 'polygon(0% 0%, 100% 0%, 100% 100%, 70% 100%, 70% 82%, 34% 82%, 34% 100%, 0% 100%)',
+    legL: { clip: 'polygon(34% 79%, 49% 79%, 49% 100%, 34% 100%)', origin: '42% 82%' },
+    legR: { clip: 'polygon(50% 79%, 70% 79%, 70% 100%, 50% 100%)', origin: '58% 82%' },
+    eyes: {
+      lidColor: '#FCE126',
+      l: { cx: 46.8, cy: 29.0, rx: 5.4, ry: 5.8 },
+      r: { cx: 64.2, cy: 29.4, rx: 5.0, ry: 5.4 },
+    },
+  },
+  space: {
+    bodyClip: 'polygon(0% 0%, 100% 0%, 100% 100%, 70% 100%, 70% 77%, 30% 77%, 30% 100%, 0% 100%)',
+    legL: { clip: 'polygon(30% 74%, 47% 74%, 47% 100%, 30% 100%)', origin: '39% 77%' },
+    legR: { clip: 'polygon(48% 74%, 70% 74%, 70% 100%, 48% 100%)', origin: '58% 77%' },
+    eyes: {
+      lidColor: '#FADD4A',
+      l: { cx: 46.2, cy: 32.0, rx: 4.8, ry: 5.2 },
+      r: { cx: 61.2, cy: 32.2, rx: 4.5, ry: 5.0 },
+    },
+  },
+  ninja: {
+    bodyClip:
+      'polygon(0% 0%, 100% 0%, 100% 100%, 67% 100%, 67% 82%, 35% 82%, 35% 100%, 0% 100%, 0% 42%, 33% 42%, 33% 14%, 0% 14%)',
+    tailClip: 'polygon(0% 13%, 36% 13%, 36% 43%, 0% 43%)',
+    tailOrigin: '34% 24%',
+    tailClass: 'mp-tail-ninja',
+    legL: { clip: 'polygon(35% 79%, 49% 79%, 49% 100%, 35% 100%)', origin: '43% 82%' },
+    legR: { clip: 'polygon(50% 79%, 67% 79%, 67% 100%, 50% 100%)', origin: '57% 82%' },
+    eyes: {
+      lidColor: '#F3BD8E',
+      scleraColor: '#FFFFFF',
+      l: { cx: 46.6, cy: 31.8, rx: 4.0, ry: 3.0 },
+      r: { cx: 60.0, cy: 31.8, rx: 3.8, ry: 3.0 },
+    },
+  },
+  royal: {
+    bodyClip: 'polygon(0% 0%, 100% 0%, 100% 100%, 66% 100%, 66% 82%, 36% 82%, 36% 100%, 0% 100%)',
+    legL: { clip: 'polygon(36% 79%, 49% 79%, 49% 100%, 36% 100%)', origin: '43% 82%' },
+    legR: { clip: 'polygon(50% 79%, 66% 79%, 66% 100%, 50% 100%)', origin: '56% 82%' },
+    eyes: {
+      lidColor: '#834F9B',
+      l: { cx: 49.6, cy: 34.6, rx: 4.8, ry: 5.4 },
+      r: { cx: 64.2, cy: 33.4, rx: 4.6, ry: 5.2 },
+    },
+  },
   ghost: {
     bodyClip: 'polygon(0% 0%, 100% 0%, 100% 100%, 26% 100%, 26% 72%, 0% 72%)',
     tailClip: 'polygon(0% 71%, 29% 71%, 29% 100%, 0% 100%)',
     tailOrigin: '27% 84%',
     tailClass: 'mp-tail-ghost',
-  },
-  ninja: {
-    bodyClip: 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 42%, 33% 42%, 33% 14%, 0% 14%)',
-    tailClip: 'polygon(0% 13%, 36% 13%, 36% 43%, 0% 43%)',
-    tailOrigin: '34% 24%',
-    tailClass: 'mp-tail-ninja',
+    eyes: {
+      lidColor: '#E6FAFD',
+      scleraColor: '#DDF4FD',
+      l: { cx: 50.2, cy: 33.2, rx: 5.6, ry: 6.2 },
+      r: { cx: 67.2, cy: 33.2, rx: 5.0, ry: 5.6 },
+    },
   },
 };
 
@@ -56,7 +101,8 @@ export default function ChickenSVG({
       : '';
 
   const flipX = focus === 'left';
-  const rig = !isDefeat ? CHICKEN_RIGS[skinKey] : null;
+  const useRig = !isDefeat && (!isClassic || frame === 'idle');
+  const rig = useRig ? CHICKEN_RIGS[skinKey] : null;
   const rigSkinClass = !isDefeat ? `mp-live-chicken--${skinKey}` : '';
 
   return (
@@ -70,21 +116,42 @@ export default function ChickenSVG({
       >
         {rig ? (
           <>
+            {rig.legL && (
+              <Sprite
+                sheet={sheet}
+                frame={frame}
+                size="100%"
+                className="mp-chicken-sprite mp-rig-layer mp-leg-l"
+                style={{ clipPath: rig.legL.clip, transformOrigin: rig.legL.origin, zIndex: 1 }}
+              />
+            )}
+            {rig.legR && (
+              <Sprite
+                sheet={sheet}
+                frame={frame}
+                size="100%"
+                className="mp-chicken-sprite mp-rig-layer mp-leg-r"
+                style={{ clipPath: rig.legR.clip, transformOrigin: rig.legR.origin, zIndex: 1 }}
+              />
+            )}
             <Sprite
               sheet={sheet}
               frame={frame}
               size="100%"
               className="mp-chicken-sprite mp-rig-layer"
-              style={{ clipPath: rig.bodyClip }}
+              style={{ clipPath: rig.bodyClip, zIndex: 2 }}
               alt={`${skinKey} chicken`}
             />
-            <Sprite
-              sheet={sheet}
-              frame={frame}
-              size="100%"
-              className={`mp-chicken-sprite mp-rig-layer ${rig.tailClass}`}
-              style={{ clipPath: rig.tailClip, transformOrigin: rig.tailOrigin }}
-            />
+            {rig.tailClip && (
+              <Sprite
+                sheet={sheet}
+                frame={frame}
+                size="100%"
+                className={`mp-chicken-sprite mp-rig-layer ${rig.tailClass}`}
+                style={{ clipPath: rig.tailClip, transformOrigin: rig.tailOrigin, zIndex: 3 }}
+              />
+            )}
+            <CharacterEyes sheet={sheet} frame={frame} eyes={rig.eyes} />
           </>
         ) : (
           <Sprite
