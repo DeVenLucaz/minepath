@@ -147,9 +147,9 @@
   background: linear-gradient(180deg, #4ADE80 0%, #16A34A 100%);
   color: #052E16;
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 400;
-  letter-spacing: 1.4px;
+  letter-spacing: 1px;
   box-shadow: 0 8px 20px rgba(22, 163, 74, 0.45);
   display: flex;
   align-items: center;
@@ -167,13 +167,14 @@
   border-radius: 16px;
   font-family: var(--font-header);
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 400;
+  letter-spacing: 0.6px;
   color: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
   transition: transform 0.14s;
 }
 
@@ -225,10 +226,11 @@
 
 .sanctuary-btn-sq-label {
   font-family: var(--font-header);
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.4px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
   color: #F8FAFC;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 .egg-indicator-dot {

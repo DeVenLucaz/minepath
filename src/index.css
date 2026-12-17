@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'Nunito', system-ui, -apple-system, sans-serif;
-  --font-heading: 'Fredoka', 'Nunito', system-ui, sans-serif;
-  --font-display: 'Lilita One', 'Fredoka', sans-serif;
+  --font-sans: 'Fredoka', 'Lilita One', system-ui, sans-serif;
+  --font-heading: 'Lilita One', 'Fredoka', sans-serif;
+  --font-display: 'Titan One', 'Lilita One', sans-serif;
   --color-gold: #FACC15;
   --color-primary: #F9FAFB;
   --color-secondary: #CBD5E1;
