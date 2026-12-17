@@ -249,9 +249,10 @@
 }
 
 .gameover-overlay h2 {
-  font-family: var(--font-header);
-  font-size: 36px;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-size: 38px;
+  font-weight: 400;
+  letter-spacing: 1.4px;
   color: #FDA4AF;
   text-shadow: 0 3px 0 #7F1D1D;
   margin-bottom: 12px;

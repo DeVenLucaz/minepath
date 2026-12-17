@@ -18,7 +18,7 @@ export default function HelpModal({ title, content = [], onClose }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="pt-6 px-6 pb-3 border-b border-white/15">
-          <h2 className="text-xl font-black text-gold text-center uppercase tracking-tight m-0">
+          <h2 className="text-2xl font-display text-gold text-center uppercase tracking-wide m-0">
             {title}
           </h2>
         </div>

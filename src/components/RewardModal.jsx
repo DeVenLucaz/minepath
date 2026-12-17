@@ -37,7 +37,7 @@ export default function RewardModal({ isOpen, title, message, rewardEmoji, onCon
             <div className="flex justify-center">
               <RewardIcon emoji={rewardEmoji} size={76} />
             </div>
-            <h2 className="text-2xl font-black text-gold uppercase tracking-tight m-0">
+            <h2 className="text-2xl font-display text-gold uppercase tracking-wide m-0">
               {title || 'REWARD!'}
             </h2>
             <p className="text-sm text-primary leading-relaxed m-0 font-bold px-3">

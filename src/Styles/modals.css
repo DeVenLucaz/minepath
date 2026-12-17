@@ -48,9 +48,10 @@
 
 /* GAME OVER MODAL */
 .mo-title {
-  font-family: var(--font-header);
-  font-size: clamp(26px, 8vw, 34px);
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 8.5vw, 36px);
+  font-weight: 400;
+  letter-spacing: 1.2px;
   color: #FDA4AF;
   text-shadow: 0 3px 0 #7F1D1D;
   padding: 18px 16px 8px;
@@ -121,9 +122,10 @@
 
 /* LEVEL CLEAR MODAL */
 .lc-title {
-  font-family: var(--font-header);
-  font-size: clamp(28px, 8.5vw, 36px);
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 8.5vw, 38px);
+  font-weight: 400;
+  letter-spacing: 1.2px;
   color: #FDE047;
   text-shadow: 0 3px 0 #7C2D12;
   padding: 16px 16px 6px;
@@ -256,10 +258,12 @@
 }
 
 .tutorial-title {
-  font-family: var(--font-header);
-  font-size: 24px;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: 1px;
   color: #FDE047;
+  text-shadow: 0 2px 0 #3B180C;
   margin-bottom: 8px;
 }
 

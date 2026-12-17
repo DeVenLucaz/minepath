@@ -146,10 +146,10 @@
   border-radius: 18px;
   background: linear-gradient(180deg, #4ADE80 0%, #16A34A 100%);
   color: #052E16;
-  font-family: var(--font-header);
-  font-size: 20px;
-  font-weight: 900;
-  letter-spacing: 0.8px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 1.4px;
   box-shadow: 0 8px 20px rgba(22, 163, 74, 0.45);
   display: flex;
   align-items: center;

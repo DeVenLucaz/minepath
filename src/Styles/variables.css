@@ -1,7 +1,8 @@
 :root {
-  /* Fonts — Play Store bold rounded fallback stack (works 100% offline in Capacitor APK) */
-  --font-header: 'Fredoka', 'Outfit', 'Nunito', 'Trebuchet MS', system-ui, -apple-system, sans-serif;
-  --font-body: 'Nunito', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* Fonts — Bundled Play Store cartoon WOFF2 fonts (100% offline in Browser & Capacitor APK) */
+  --font-display: 'Lilita One', 'Fredoka', system-ui, sans-serif;
+  --font-header: 'Fredoka', 'Nunito', 'Trebuchet MS', system-ui, -apple-system, sans-serif;
+  --font-body: 'Nunito', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   /* Background — Twilight Indigo to Forest Meadow matching icon.png */
   --bg-gradient: linear-gradient(160deg, #171f66 0%, #3a1275 48%, #164e27 100%);
