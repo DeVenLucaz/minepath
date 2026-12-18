@@ -48,7 +48,7 @@ Earn **XP** to level up and earn **Feathers**:
 
 ### 🔁 Endless Mode & 5 Biomes
 - **5 Campaign Biomes** *(rotate every few levels; tile styles in Shop are purely cosmetic)*: *Green Meadows* (Safe), *Windswept Plains* (Wind gusts), *Glacial Tundra* (Slippery ice slides), *Volcanic Forge* (Heat waves), and *Midnight Swamp* (Dense fog mist)
-- **Endless Runner**: Auto-scrolling Minesweeper tower with neighbor clue numbers, guaranteed forward safe pathing, keyboard/swipe controls, pause/save anytime, and rotating zones (*Classic*, *Lava*, *Glacier*, *Swamp*, and *Galaxy*) with Safe Floors every 5th floor
+- **Endless Runner**: Climber camera tower with neighbor clue numbers, guaranteed forward safe pathing, tactical Peek charges & Power-up pickups (`Shield`, `Freeze`, `Scanner`, `Magnet`, `2X`), climb combo bonuses, pet companion & trail effects, swipe/keyboard controls, pause/save anytime, and rotating zones (*Classic*, *Lava*, *Glacier*, *Swamp*, and *Galaxy*) with Safe Floors every 5th floor
 
 ### 🛒 Shop, Daily Challenge, Feats & Champions
 - **Shop**: 5 Chicken Skins, 5 Carved Tile Styles, 6 Hop Trails, and 5 Pet Companions (*Yeller*, *Bluey*, *Shadow*, *Sparky*, *Bunn-Bunn*)
