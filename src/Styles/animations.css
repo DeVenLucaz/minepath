@@ -128,35 +128,35 @@
 }
 
 @keyframes mpEyeBlink {
-  0%, 44%, 49%, 91%, 96%, 100% {
+  0%, 43%, 50%, 90%, 97%, 100% {
     opacity: 0;
-    transform: translateY(0%);
+    transform: translateY(-4%);
   }
-  45%, 48%, 92%, 95% {
+  44.5%, 48.5%, 91.5%, 95.5% {
     opacity: 1;
   }
   46.5%, 93.5% {
     opacity: 1;
-    transform: translateY(96%);
+    transform: translateY(100%);
   }
 }
 
 @keyframes mpEyeGlance {
   0%, 24% { transform: translate(0%, 0%); }
-  30%, 45% { transform: translate(0.7%, -0.2%); }
-  52%, 68% { transform: translate(-0.85%, 0.15%); }
+  30%, 45% { transform: translate(0.65%, -0.2%); }
+  52%, 68% { transform: translate(-0.75%, 0.15%); }
   74%, 100% { transform: translate(0%, 0%); }
 }
 
 @keyframes mpLegStepL {
   0%, 48%, 100% { transform: translateY(0%) rotate(0deg); }
-  18% { transform: translateY(-2.4%) rotate(9deg); }
+  18% { transform: translateY(-1.6%) rotate(4.5deg); }
   34% { transform: translateY(0%) rotate(0deg); }
 }
 
 @keyframes mpLegStepR {
   0%, 50%, 100% { transform: translateY(0%) rotate(0deg); }
-  68% { transform: translateY(-2.4%) rotate(-9deg); }
+  68% { transform: translateY(-1.6%) rotate(-4.5deg); }
   84% { transform: translateY(0%) rotate(0deg); }
 }
 

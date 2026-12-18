@@ -64,12 +64,20 @@
   will-change: transform;
 }
 
-.mp-chicken-sprite {
+.mp-chicken-wrap {
   filter: drop-shadow(0 4px 6px rgba(24, 16, 48, 0.45));
 }
 
-.mp-pet-sprite {
+.mp-pet-wrap {
   filter: drop-shadow(0 3px 5px rgba(24, 16, 48, 0.4));
+}
+
+.mp-chicken-sprite {
+  display: block;
+}
+
+.mp-pet-sprite {
+  display: block;
 }
 
 .mp-sprite--scared {
@@ -179,9 +187,12 @@
 
 .mp-eye-lid-box {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) translateZ(0);
   border-radius: 50%;
+  -webkit-clip-path: ellipse(50% 50% at 50% 50%);
+  clip-path: ellipse(50% 50% at 50% 50%);
   overflow: hidden;
+  isolation: isolate;
   pointer-events: none;
   z-index: 5;
 }
@@ -190,11 +201,11 @@
   position: absolute;
   left: -6%;
   right: -6%;
-  top: -110%;
+  top: -112%;
   height: 108%;
   border-radius: 0 0 50% 50%;
   border-bottom: 2px solid #3B180C;
-  box-shadow: inset 0 -2px 3px rgba(59, 24, 12, 0.16);
+  box-shadow: inset 0 -3px 4px rgba(59, 24, 12, 0.14);
   pointer-events: none;
   opacity: 0;
   animation: mpEyeBlink 6.4s ease-in-out infinite;
