@@ -19,9 +19,10 @@ const CHICKEN_RIGS = {
     legL: { clip: 'polygon(34% 79%, 49% 79%, 49% 100%, 34% 100%)', origin: '42% 82%' },
     legR: { clip: 'polygon(50% 79%, 70% 79%, 70% 100%, 50% 100%)', origin: '58% 82%' },
     eyes: {
-      lidColor: '#FCE126',
-      l: { cx: 46.8, cy: 29.0, rx: 5.4, ry: 5.8 },
-      r: { cx: 64.2, cy: 29.4, rx: 5.0, ry: 5.4 },
+      lidColor: '#FCE028',
+      irisColor: '#26140C',
+      l: { cx: 51.4, cy: 31.8, rx: 4.1, ry: 4.5, icx: 52.2, icy: 32.0, irx: 2.3, iry: 2.9 },
+      r: { cx: 66.8, cy: 31.8, rx: 3.7, ry: 4.4, icx: 66.8, icy: 32.0, irx: 2.2, iry: 2.9 },
     },
   },
   space: {
@@ -29,9 +30,10 @@ const CHICKEN_RIGS = {
     legL: { clip: 'polygon(30% 74%, 47% 74%, 47% 100%, 30% 100%)', origin: '39% 77%' },
     legR: { clip: 'polygon(48% 74%, 70% 74%, 70% 100%, 48% 100%)', origin: '58% 77%' },
     eyes: {
-      lidColor: '#FADD4A',
-      l: { cx: 46.2, cy: 32.0, rx: 4.8, ry: 5.2 },
-      r: { cx: 61.2, cy: 32.2, rx: 4.5, ry: 5.0 },
+      lidColor: '#FAD846',
+      irisColor: '#26140C',
+      l: { cx: 50.0, cy: 33.8, rx: 3.8, ry: 4.2, icx: 50.8, icy: 34.0, irx: 2.2, iry: 2.7 },
+      r: { cx: 64.6, cy: 33.8, rx: 3.5, ry: 4.2, icx: 64.8, icy: 34.0, irx: 2.1, iry: 2.7 },
     },
   },
   ninja: {
@@ -44,9 +46,9 @@ const CHICKEN_RIGS = {
     legR: { clip: 'polygon(50% 79%, 67% 79%, 67% 100%, 50% 100%)', origin: '57% 82%' },
     eyes: {
       lidColor: '#F3BD8E',
-      scleraColor: '#FFFFFF',
-      l: { cx: 46.6, cy: 31.8, rx: 4.0, ry: 3.0 },
-      r: { cx: 60.0, cy: 31.8, rx: 3.8, ry: 3.0 },
+      irisColor: '#26140C',
+      l: { cx: 48.2, cy: 32.0, rx: 3.2, ry: 2.4, icx: 48.8, icy: 32.2, irx: 1.8, iry: 1.9 },
+      r: { cx: 66.2, cy: 31.3, rx: 3.0, ry: 2.3, icx: 66.0, icy: 31.4, irx: 1.8, iry: 1.8 },
     },
   },
   royal: {
@@ -54,9 +56,10 @@ const CHICKEN_RIGS = {
     legL: { clip: 'polygon(36% 79%, 49% 79%, 49% 100%, 36% 100%)', origin: '43% 82%' },
     legR: { clip: 'polygon(50% 79%, 66% 79%, 66% 100%, 50% 100%)', origin: '56% 82%' },
     eyes: {
-      lidColor: '#834F9B',
-      l: { cx: 49.6, cy: 34.6, rx: 4.8, ry: 5.4 },
-      r: { cx: 64.2, cy: 33.4, rx: 4.6, ry: 5.2 },
+      lidColor: '#9B62AD',
+      irisColor: '#26140C',
+      l: { cx: 52.0, cy: 35.6, rx: 3.8, ry: 4.2, icx: 52.8, icy: 35.8, irx: 2.2, iry: 2.7 },
+      r: { cx: 67.4, cy: 34.8, rx: 3.7, ry: 4.2, icx: 67.4, icy: 35.0, irx: 2.1, iry: 2.7 },
     },
   },
   ghost: {
@@ -65,10 +68,10 @@ const CHICKEN_RIGS = {
     tailOrigin: '27% 84%',
     tailClass: 'mp-tail-ghost',
     eyes: {
-      lidColor: '#E6FAFD',
-      scleraColor: '#DDF4FD',
-      l: { cx: 50.2, cy: 33.2, rx: 5.6, ry: 6.2 },
-      r: { cx: 67.2, cy: 33.2, rx: 5.0, ry: 5.6 },
+      lidColor: '#E6F9FA',
+      irisColor: '#38B6DF',
+      l: { cx: 54.0, cy: 33.6, rx: 4.1, ry: 4.5, icx: 54.2, icy: 33.8, irx: 2.6, iry: 3.2 },
+      r: { cx: 68.4, cy: 33.4, rx: 3.7, ry: 4.3, icx: 68.4, icy: 33.6, irx: 2.4, iry: 3.0 },
     },
   },
 };

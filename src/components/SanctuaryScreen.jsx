@@ -60,6 +60,7 @@ export default function SanctuaryScreen({
 
   const handleChickenClick = () => {
     audio.init();
+    if (gameStore.getSettings().bgm) audio.startBackground();
     audio.safeTap();
     setTappedHappy(true);
     if (tapHappyTimerRef.current) clearTimeout(tapHappyTimerRef.current);
@@ -220,7 +221,11 @@ export default function SanctuaryScreen({
           <button
             type="button"
             className="sanctuary-btn-sub sanctuary-btn-hub w-full relative"
-            onClick={onHubUpgrades}
+            onClick={() => {
+              audio.init();
+              if (gameStore.getSettings().bgm) audio.startBackground();
+              onHubUpgrades();
+            }}
           >
             <HubIcon size={19} />
             <span>SANCTUARY & HATCHERY</span>
