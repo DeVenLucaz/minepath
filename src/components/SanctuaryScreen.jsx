@@ -253,7 +253,7 @@ export default function SanctuaryScreen({
         </div>
 
         <div className="home-hint">
-          Tap tiles to hop • Long press to peek (-1s) • Watch adjacent numbers!
+          Tap, swipe, or arrow keys to hop • Long press to peek (-2s) • Watch adjacent numbers!
         </div>
       </div>
 

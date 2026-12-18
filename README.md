@@ -10,7 +10,7 @@ MINEPATH is a Play Store–style 2D cartoon minesweeper survival game for browse
 
 🌐 **[Play in Browser — No install needed](https://DeVenLucaz.github.io/minepath/)**
 
-📲 **[Download APK — MINEPATH V4 Release](https://github.com/DeVenLucaz/minepath/releases/download/V4/Minepath.V4.apk)** *(Latest debug APKs from `main` are also attached to the **Build MINEPATH APK** workflow runs in GitHub Actions.)*
+📲 **[Download APK — MINEPATH V5 Release](https://github.com/DeVenLucaz/minepath/releases/download/V5/Minepath.V5.apk)** *(Latest debug APKs from `main` are also attached to the **Build MINEPATH APK** workflow runs in GitHub Actions.)*
 
 Works offline in both mobile browsers and Capacitor Android builds — all cartoon WebP spritesheets and stylesheets bundle directly into a self-contained web build.
 
