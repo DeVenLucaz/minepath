@@ -9,7 +9,7 @@ export const MUTATORS = [
     id: 'rush_hour',
     name: 'Rush Hour',
     icon: '⚡',
-    description: 'Start with 50% less time.',
+    description: 'Start with 30% less time.',
   },
   {
     id: 'minefield',
@@ -21,7 +21,7 @@ export const MUTATORS = [
     id: 'blind',
     name: 'Blind',
     icon: '🙈',
-    description: 'Hazard sense skills and pets will not reveal nearby mines.',
+    description: 'Passive mine-radar skills and pets are disabled.',
   },
   {
     id: 'slippery',

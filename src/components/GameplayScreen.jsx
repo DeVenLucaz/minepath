@@ -5,7 +5,7 @@ import { playerStore } from '../store/playerStore';
 import { audio } from '../audio/engine';
 import { CHICKEN_SKINS, TILE_STYLES, TRAIL_EFFECTS } from '../data/skins';
 import { PETS } from '../data/pets';
-import { BIOMES } from '../data/biomes';
+import { BIOMES, getCampaignBiome } from '../data/biomes';
 import { MUTATORS } from '../data/mutators';
 import {
   computeLevelClearReward,
@@ -105,7 +105,7 @@ function getDailyConfig(dateString) {
 
   const lockedPet = PETS[Math.floor(sRandom() * PETS.length)];
   const lockedSkin = CHICKEN_SKINS[Math.floor(sRandom() * CHICKEN_SKINS.length)];
-  const diffOffset = Math.floor(sRandom() * 26) - 5;
+  const diffOffset = Math.floor(sRandom() * 13) - 4;
 
   return { activeMutators, lockedPet, lockedSkin, diffOffset };
 }
@@ -113,32 +113,30 @@ function getDailyConfig(dateString) {
 // ─── DIFFICULTY CONFIG ───────────────────────────────────────────
 function getDifficultyConfig(level) {
   let mineRate;
-  let timerSpeed;
+  const timerSpeed = 1.0;
   let obstacleFreq;
   if (level <= 5) {
     mineRate = 0.2;
-    timerSpeed = 1.0;
     obstacleFreq = 0;
   } else if (level <= 10) {
     mineRate = 0.3;
-    timerSpeed = 1.2;
-    obstacleFreq = 0.3;
+    obstacleFreq = 0.28;
   } else if (level <= 15) {
-    mineRate = 0.4;
-    timerSpeed = 1.4;
-    obstacleFreq = 0.5;
+    mineRate = 0.38;
+    obstacleFreq = 0.45;
   } else if (level <= 20) {
-    mineRate = 0.5;
-    timerSpeed = 1.6;
-    obstacleFreq = 0.7;
+    mineRate = 0.46;
+    obstacleFreq = 0.65;
   } else {
-    mineRate = 0.6;
-    timerSpeed = 1.85;
-    obstacleFreq = 1.0;
+    mineRate = 0.54;
+    obstacleFreq = 0.85;
   }
   const rows = Math.min(6 + Math.floor(level / 4), 10);
   const cols = Math.min(6 + Math.floor(level / 6), 9);
-  const timerMax = Math.max(24, 29 - level * 0.25);
+  const boardSteps = rows + cols - 2;
+  const timerMax = Math.round(
+    Math.min(44, Math.max(28, 22 + boardSteps * 1.15 - Math.min(4, level * 0.08)))
+  );
   return { mineRate, timerSpeed, rows, cols, timerMax, obstacleFreq };
 }
 
@@ -161,11 +159,18 @@ function generateGrid(rows, cols, mineRate, level, isDaily, activeMutators = [])
     return x - Math.floor(x);
   };
 
+  const corners = [
+    { startR: rows - 1, startC: 0, checkpointR: 0, checkpointC: cols - 1 },
+    { startR: rows - 1, startC: cols - 1, checkpointR: 0, checkpointC: 0 },
+    { startR: 0, startC: 0, checkpointR: rows - 1, checkpointC: cols - 1 },
+    { startR: 0, startC: cols - 1, checkpointR: rows - 1, checkpointC: 0 },
+  ];
+  const layoutIdx = isDaily
+    ? Math.floor(sRandom() * corners.length)
+    : Math.max(0, level - 1) % corners.length;
+  const { startR, startC, checkpointR, checkpointC } = corners[layoutIdx];
+
   const tiles = [];
-  const checkpointR = 0;
-  const checkpointC = cols - 1;
-  const startR = rows - 1;
-  const startC = 0;
   const powerupCount = activeMutators.includes('fragile') ? 0 : Math.max(1, Math.floor(level / 3));
   const powerupTypes = ['shield', 'slowmo', 'reveal', 'doublescore', 'magnet'];
   const fakeSafeCount = level >= 8 ? Math.floor(level / 8) : 0;
@@ -272,7 +277,13 @@ function generateGrid(rows, cols, mineRate, level, isDaily, activeMutators = [])
   const start = tiles.find((t) => t.isStart);
   if (start) start.state = 'revealed';
 
-  return computeAdjMines(tiles, rows, cols);
+  return {
+    tiles: computeAdjMines(tiles, rows, cols),
+    startR,
+    startC,
+    checkpointR,
+    checkpointC,
+  };
 }
 
 // ─── TRAIL PARTICLE ──────────────────────────────────────────────
@@ -545,10 +556,12 @@ function getPowerupIcon(type, size = 24) {
 }
 
 // ─── TILE COMPONENT ──────────────────────────────────────────────
-function Tile({ tile, tileStyle, isAdjacent, onTap, onLongPress, cellW, cellH, showShadow, isFoggy, isCurrent }) {
+function Tile({ tile, tileStyle, isAdjacent, isWarpTarget, onTap, onLongPress, cellW, cellH, showShadow, isFoggy, isCurrent }) {
   const styleData = TILE_STYLES.find((s) => s.id === tileStyle) || TILE_STYLES[0];
   const pressTimer = useRef(null);
   const isLongPress = useRef(false);
+  const pointerOrigin = useRef(null);
+  const cancelledByMove = useRef(false);
 
   const clearTimer = () => {
     if (pressTimer.current) {
@@ -565,16 +578,29 @@ function Tile({ tile, tileStyle, isAdjacent, onTap, onLongPress, cellW, cellH, s
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     clearTimer();
     isLongPress.current = false;
+    cancelledByMove.current = false;
+    pointerOrigin.current = { x: e.clientX, y: e.clientY };
     pressTimer.current = setTimeout(() => {
       pressTimer.current = null;
       isLongPress.current = true;
       onLongPress(tile);
-    }, 380);
+    }, 300);
+  };
+
+  const onPointerMove = (e) => {
+    if (!pointerOrigin.current) return;
+    const dx = e.clientX - pointerOrigin.current.x;
+    const dy = e.clientY - pointerOrigin.current.y;
+    if (Math.hypot(dx, dy) > 10) {
+      cancelledByMove.current = true;
+      clearTimer();
+    }
   };
 
   const onPointerUp = () => {
     clearTimer();
-    if (!isLongPress.current) {
+    pointerOrigin.current = null;
+    if (!isLongPress.current && !cancelledByMove.current) {
       onTap(tile);
     }
   };
@@ -597,8 +623,6 @@ function Tile({ tile, tileStyle, isAdjacent, onTap, onLongPress, cellW, cellH, s
       content = <span className="opacity-45">?</span>;
     } else if (tile.powerup) {
       content = <div className="tile-powerup-float">{getPowerupIcon(tile.powerup, iconSize)}</div>;
-    } else if (tile.hasSeed) {
-      content = <Sprite sheet="items" frame="seed" size={iconSize} />;
     } else {
       content = <span className="opacity-45">·</span>;
     }
@@ -627,14 +651,17 @@ function Tile({ tile, tileStyle, isAdjacent, onTap, onLongPress, cellW, cellH, s
     } else {
       content = <CheckIcon size={Math.max(14, Math.round(iconSize * 0.72))} className="text-white/65 mx-auto" />;
     }
-    extraClass = 'tile-revealed tile-3d-flip';
+    extraClass = `tile-revealed tile-3d-flip ${isWarpTarget ? 'tile-warp-target' : ''}`;
   } else if (tile.state === 'mine') {
     bg = `linear-gradient(180deg, #DC2626 0%, ${styleData.mineColor} 100%)`;
     lipColor = '#450A0A';
     content = <Sprite sheet="items" frame="tnt" size={iconSize + 2} />;
     extraClass = 'tile-mine tile-shake';
   } else if (tile.state === 'peeked') {
-    const looksLikeMine = tile.isMine && !tile.isFakeSafe;
+    const looksLikeMine =
+      tile.peekedByReveal || tile.peekedBySkill || tile.peekedByGhost
+        ? tile.isMine
+        : tile.isMine && !tile.isFakeSafe;
     bg = looksLikeMine
       ? 'linear-gradient(180deg, #EF4444 0%, #B91C1C 100%)'
       : 'linear-gradient(180deg, #4ADE80 0%, #16A34A 100%)';
@@ -660,6 +687,7 @@ function Tile({ tile, tileStyle, isAdjacent, onTap, onLongPress, cellW, cellH, s
         touchAction: 'none',
       }}
       onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={clearTimer}
       onPointerLeave={clearTimer}
@@ -690,10 +718,10 @@ function ObstacleOverlay({ obstacle, onDone }) {
 
   if (!obstacle) return null;
   const msgs = {
-    thief: { icon: <FoxIcon size={38} className="text-amber-300 mx-auto" />, text: 'THIEF FOX!', sub: 'Stole your active powerups!', cls: 'obstacle-thief' },
-    scramble: { icon: <ScrambleIcon size={38} className="text-purple-200 mx-auto" />, text: 'SCRAMBLER!', sub: 'Safe tiles re-hidden!', cls: 'obstacle-scramble' },
+    thief: { icon: <FoxIcon size={38} className="text-amber-300 mx-auto" />, text: 'THIEF FOX!', sub: 'Swiped a buff or shaved -1.5s!', cls: 'obstacle-thief' },
+    scramble: { icon: <ScrambleIcon size={38} className="text-purple-200 mx-auto" />, text: 'SCRAMBLER!', sub: 'Hid up to 4 safe tiles!', cls: 'obstacle-scramble' },
     heat: { icon: <FlameIcon size={38} className="text-orange-300 mx-auto" />, text: 'HEAT WAVE!', sub: 'Volcanic burst drained -1.2s!', cls: 'obstacle-thief' },
-    wind: { icon: <AlertIcon size={38} className="text-sky-200 mx-auto" />, text: 'WIND GUST!', sub: 'Plains gust hid cleared tiles!', cls: 'obstacle-scramble' },
+    wind: { icon: <AlertIcon size={38} className="text-sky-200 mx-auto" />, text: 'WIND GUST!', sub: 'Plains gust hid 2 cleared tiles!', cls: 'obstacle-scramble' },
     slip: { icon: <SlowMoIcon size={38} className="text-cyan-200 mx-auto" />, text: 'SLIPPED!', sub: 'Slid across icy stone!', cls: 'obstacle-scramble' },
   };
   const m = msgs[obstacle] || { icon: <AlertIcon size={38} className="text-white mx-auto" />, text: 'HAZARD!', sub: '', cls: '' };
@@ -777,6 +805,7 @@ export default function GameplayScreen({
   startLevel = 1,
   onGameOver,
   onLevelComplete,
+  onVoluntaryExit,
   isDaily = false,
   frozen = false,
   onBack,
@@ -796,10 +825,15 @@ export default function GameplayScreen({
   const [timer, setTimer] = useState(30);
   const [timerMax, setTimerMax] = useState(30);
   const [seeds, setSeeds] = useState(gameStore.getSeeds());
-  const [activePowerup, setActivePowerup] = useState(null);
-  const [powerupTimer, setPowerupTimer] = useState(0);
   const [hasShield, setHasShield] = useState(false);
   const [shieldHits, setShieldHits] = useState(1);
+  const [slowMoTimer, setSlowMoTimer] = useState(0);
+  const [magnetTimer, setMagnetTimer] = useState(0);
+  const [hasGoldenSeed, setHasGoldenSeed] = useState(false);
+  const [warpAvailable, setWarpAvailable] = useState(false);
+  const [warpArmed, setWarpArmed] = useState(false);
+  const [showQuitConfirm, setShowQuitConfirm] = useState(false);
+  const [checkpointPos, setCheckpointPos] = useState({ r: 0, c: 7 });
   const [chickenAnim, setChickenAnim] = useState('idle');
   const [shaking, setShaking] = useState(false);
   const [victoryWaves, setVictoryWaves] = useState([]);
@@ -869,6 +903,8 @@ export default function GameplayScreen({
   const isReplayAttemptRef = useRef(false);
   const comboAwardedInChainRef = useRef(false);
   const warpStepUsedRef = useRef(false);
+  const warpArmedRef = useRef(false);
+  const moveSeqRef = useRef(1);
   const possessionUsedRef = useRef(false);
   const shadowStepUsedRef = useRef(false);
   const blastResistanceUsedRef = useRef(false);
@@ -887,7 +923,7 @@ export default function GameplayScreen({
   const chickenAnimTimerRef = useRef(null);
   const transientTimersRef = useRef([]);
   const endPhaseTimersRef = useRef([]);
-  const propsRef = useRef({ onGameOver, onLevelComplete, onBack });
+  const propsRef = useRef({ onGameOver, onLevelComplete, onVoluntaryExit, onBack });
 
   const equippedSkin = useMemo(() => gameStore.getEquippedSkin(), []);
   const equippedTile = useMemo(() => gameStore.getEquippedTile(), []);
@@ -898,12 +934,12 @@ export default function GameplayScreen({
   const finalPet = isDaily ? dailyConfig.lockedPet.id : equippedPetId;
 
   useEffect(() => {
-    propsRef.current = { onGameOver, onLevelComplete, onBack };
-  }, [onGameOver, onLevelComplete, onBack]);
+    propsRef.current = { onGameOver, onLevelComplete, onVoluntaryExit, onBack };
+  }, [onGameOver, onLevelComplete, onVoluntaryExit, onBack]);
 
   useEffect(() => {
-    pauseRef.current = frozen || showHelp || showDailyIntro;
-  }, [frozen, showHelp, showDailyIntro]);
+    pauseRef.current = frozen || showHelp || showDailyIntro || showLevelSplash || showQuitConfirm;
+  }, [frozen, showHelp, showDailyIntro, showLevelSplash, showQuitConfirm]);
 
   useEffect(() => {
     cellSizeRef.current = cellSize;
@@ -993,6 +1029,12 @@ export default function GameplayScreen({
     return (dr === 1 && dc === 0) || (dr === 0 && dc === 1);
   }, []);
 
+  const isWithin8Neighbors = useCallback((tile, pos) => {
+    const dr = Math.abs(tile.r - pos.r);
+    const dc = Math.abs(tile.c - pos.c);
+    return Math.max(dr, dc) <= 1 && !(dr === 0 && dc === 0);
+  }, []);
+
   const isBlindMutator = useMemo(
     () => Boolean(isDaily && dailyConfig?.activeMutators.some((m) => m.id === 'blind')),
     [isDaily, dailyConfig]
@@ -1002,7 +1044,8 @@ export default function GameplayScreen({
     (r, c) => {
       chickenRef.current = { r, c };
       setChicken({ r, c });
-      setVisitedTiles((prev) => [...prev, { r, c }]);
+      moveSeqRef.current += 1;
+      setVisitedTiles((prev) => [...prev, { r, c, id: moveSeqRef.current }]);
       if (!isReplayAttemptRef.current) {
         gameStore.incrementAchievement('roadRunner', 1);
       }
@@ -1016,15 +1059,15 @@ export default function GameplayScreen({
 
       if (!isBlindMutator && hasSkinSkill('ghost_haunting', 'ghost')) {
         const next = tilesRef.current.map((t) => {
-          if (isAdjacent(t, { r, c }) && t.state === 'hidden' && t.isMine) {
-            return { ...t, state: 'peeked', peekedByGhost: true };
+          if (isWithin8Neighbors(t, { r, c }) && t.state === 'hidden' && t.isMine) {
+            return { ...t, state: 'peeked', peekedByGhost: true, peekedBySkill: true };
           }
           return t;
         });
         commitTiles(next);
       }
     },
-    [commitTiles, hasSkinSkill, isAdjacent, isBlindMutator]
+    [commitTiles, hasSkinSkill, isWithin8Neighbors, isBlindMutator]
   );
 
   const triggerGameOver = useCallback(
@@ -1084,32 +1127,29 @@ export default function GameplayScreen({
         const hits = has('shield_master') ? 2 : 1;
         shieldHitsRef.current = hits;
         setShieldHits(hits);
-        setActivePowerup('shield');
         gameStore.incrementAchievement('fearless', 1);
       } else if (type === 'slowmo') {
         if (slowMoTimerRef.current) clearInterval(slowMoTimerRef.current);
         slowMoRef.current = true;
         setSlowMoActive(true);
-        setActivePowerup('slowmo');
         let t = 8;
-        setPowerupTimer(t);
+        setSlowMoTimer(t);
         slowMoTimerRef.current = setInterval(() => {
           if (pauseRef.current || phaseLockRef.current !== 'playing') return;
           t -= 1;
-          setPowerupTimer((prev) => (slowMoRef.current ? t : prev));
+          setSlowMoTimer(slowMoRef.current ? Math.max(0, t) : 0);
           if (t <= 0) {
             clearInterval(slowMoTimerRef.current);
             slowMoTimerRef.current = null;
             slowMoRef.current = false;
             setSlowMoActive(false);
-            setActivePowerup((cur) => (cur === 'slowmo' ? null : cur));
+            setSlowMoTimer(0);
           }
         }, 1000);
       } else if (type === 'reveal') {
         if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
         revealAllRef.current = true;
         setRevealAllActive(true);
-        setActivePowerup('reveal');
 
         let range = has('wider_vision') ? 4 : 2;
         if (hasSkinSkill('space_orbit_scan', 'space')) range += 2;
@@ -1130,7 +1170,6 @@ export default function GameplayScreen({
           if (phaseLockRef.current !== 'playing') return;
           revealAllRef.current = false;
           setRevealAllActive(false);
-          setActivePowerup((cur) => (cur === 'reveal' ? null : cur));
           const reverted = tilesRef.current.map((t) => {
             if (t.state === 'peeked' && t.peekedByReveal && !t.peekedByGhost) {
               return { ...t, state: 'hidden', peekedByReveal: false };
@@ -1142,29 +1181,27 @@ export default function GameplayScreen({
       } else if (type === 'doublescore') {
         doubleScoreRef.current = true;
         setDoubleScore(true);
-        setActivePowerup('doublescore');
       } else if (type === 'magnet') {
         if (magnetTimerRef.current) clearInterval(magnetTimerRef.current);
         magnetRef.current = true;
         setMagnetActive(true);
-        setActivePowerup('magnet');
         let t = 12;
-        setPowerupTimer(t);
+        setMagnetTimer(t);
         magnetTimerRef.current = setInterval(() => {
           if (pauseRef.current || phaseLockRef.current !== 'playing') return;
           t -= 1;
-          setPowerupTimer((prev) => (magnetRef.current ? t : prev));
+          setMagnetTimer(magnetRef.current ? Math.max(0, t) : 0);
           if (t <= 0) {
             clearInterval(magnetTimerRef.current);
             magnetTimerRef.current = null;
             magnetRef.current = false;
             setMagnetActive(false);
-            setActivePowerup((cur) => (cur === 'magnet' ? null : cur));
+            setMagnetTimer(0);
           }
         }, 1000);
       } else if (type === 'golden_seed') {
         hasGoldenSeedRef.current = true;
-        setActivePowerup('golden_seed');
+        setHasGoldenSeed(true);
       }
     },
     [commitTiles, has, hasSkinSkill]
@@ -1476,9 +1513,27 @@ export default function GameplayScreen({
     endPhaseTimersRef.current.push(completeTimer);
   }, [biome, clearAllTimers, dailyConfig, finalPet, has, hasSkinSkill, isDaily, triggerSkinSkill]);
 
+  const handleTimeoutOrPossession = useCallback(() => {
+    if (hasSkinSkill('ghost_possession', 'ghost') && !possessionUsedRef.current) {
+      possessionUsedRef.current = true;
+      isInvincibleRef.current = true;
+      audio.powerupCollect();
+      timerVal.current = 10;
+      setTimer(10);
+      setChickenAnim('shield');
+      registerTimeout(() => {
+        isInvincibleRef.current = false;
+        if (phaseLockRef.current === 'playing') setChickenAnim('idle');
+      }, 1000);
+      return true;
+    }
+    triggerGameOver('timeout');
+    return false;
+  }, [hasSkinSkill, registerTimeout, triggerGameOver]);
+
   const executeTileStep = useCallback(
     (rawTile, allowSlide = true) => {
-      if (frozen || showDailyIntro) return;
+      if (frozen || showDailyIntro || showLevelSplash || showQuitConfirm) return;
       if (phaseLockRef.current !== 'playing') return;
 
       const tile = tilesRef.current.find((t) => t.r === rawTile.r && t.c === rawTile.c);
@@ -1491,10 +1546,14 @@ export default function GameplayScreen({
       if (isSameTile) return;
 
       if (tile.state === 'revealed' && !isAdjacent(tile, curChicken)) {
-        if (hasSkinSkill('space_warp_step', 'space') && !warpStepUsedRef.current) {
+        if (warpArmedRef.current && hasSkinSkill('space_warp_step', 'space') && !warpStepUsedRef.current) {
           warpStepUsedRef.current = true;
+          warpArmedRef.current = false;
+          setWarpArmed(false);
+          setWarpAvailable(false);
           audio.powerupCollect();
           moveChicken(tile.r, tile.c);
+          triggerSkinSkill('space_warp_step', 600);
           if (tile.powerup) {
             const pType = tile.powerup;
             commitTiles(
@@ -1519,12 +1578,20 @@ export default function GameplayScreen({
       if (!isAdjacent(tile, curChicken)) return;
 
       if (tile.state === 'checkpoint') {
+        const now = Date.now();
+        if (now - lastMoveTimeRef.current < 1500 && comboRef.current >= 5 && !comboAwardedInChainRef.current) {
+          comboAwardedInChainRef.current = true;
+          gameStore.incrementAchievement('comboKing', 1);
+        }
         handleLevelComplete();
         return;
       }
 
-      // Already revealed tile: still collect any uncollected seed/powerup revealed by Sparky/Shadow!
+      // Already revealed tile: refresh active fast-chain window & collect any remaining items
       if (tile.state === 'revealed') {
+        if (comboRef.current > 0 && Date.now() - lastMoveTimeRef.current < 1500) {
+          lastMoveTimeRef.current = Date.now();
+        }
         audio.safeTap();
         moveChicken(tile.r, tile.c);
         if (tile.powerup || tile.hasSeed) {
@@ -1543,22 +1610,25 @@ export default function GameplayScreen({
 
       if (tile.state !== 'hidden' && tile.state !== 'peeked') return;
 
-      // --- SKILL: Shadow Step ---
-      if (tile.state === 'hidden' && hasSkinSkill('ninja_shadow_step', 'ninja') && !shadowStepUsedRef.current) {
+      // --- SKILL: Shadow Step (only consumes on actual mine step!) ---
+      if (
+        tile.state === 'hidden' &&
+        tile.isMine &&
+        hasSkinSkill('ninja_shadow_step', 'ninja') &&
+        !shadowStepUsedRef.current
+      ) {
         shadowStepUsedRef.current = true;
-        if (tile.isMine) {
-          const { rows: curR, cols: curC } = rowsColsRef.current;
-          const updated = tilesRef.current.map((t) =>
-            t.r === tile.r && t.c === tile.c
-              ? { ...t, state: 'revealed', isMine: false, isSafe: true, isFakeSafe: false }
-              : t
-          );
-          commitTiles(computeAdjMines(updated, curR, curC));
-          audio.safeTap();
-          moveChicken(tile.r, tile.c);
-          triggerSkinSkill('ninja_shadow_step', 500);
-          return;
-        }
+        const { rows: curR, cols: curC } = rowsColsRef.current;
+        const updated = tilesRef.current.map((t) =>
+          t.r === tile.r && t.c === tile.c
+            ? { ...t, state: 'revealed', isMine: false, isSafe: true, isFakeSafe: false }
+            : t
+        );
+        commitTiles(computeAdjMines(updated, curR, curC));
+        audio.safeTap();
+        moveChicken(tile.r, tile.c);
+        triggerSkinSkill('ninja_shadow_step', 500);
+        return;
       }
 
       if (tile.isMine) {
@@ -1584,7 +1654,6 @@ export default function GameplayScreen({
           if (remainingHits <= 0) {
             hasShieldRef.current = false;
             setHasShield(false);
-            setActivePowerup((cur) => (cur === 'shield' ? null : cur));
           }
           const { rows: curR, cols: curC } = rowsColsRef.current;
           const updated = tilesRef.current.map((t) =>
@@ -1651,11 +1720,11 @@ export default function GameplayScreen({
       lastMoveTimeRef.current = now;
       setCombo(newCombo);
 
-      // --- SKILL: Hazard Sense ---
+      // --- SKILL: Hazard Sense (8-neighbor truthful peek) ---
       if (!isBlindMutator && has('hazard_sense') && Math.random() < 0.1) {
         workingTiles = workingTiles.map((t) => {
-          if (isAdjacent(t, { r: tile.r, c: tile.c }) && t.state === 'hidden' && t.isMine) {
-            return { ...t, state: 'peeked', peekedByGhost: true };
+          if (isWithin8Neighbors(t, { r: tile.r, c: tile.c }) && t.state === 'hidden' && t.isMine) {
+            return { ...t, state: 'peeked', peekedByGhost: true, peekedBySkill: true };
           }
           return t;
         });
@@ -1699,7 +1768,7 @@ export default function GameplayScreen({
       commitTiles(workingTiles);
 
       const mult = newCombo >= 10 ? 1.8 : newCombo >= 6 ? 1.5 : newCombo >= 3 ? 1.2 : 1;
-      if (mult >= 1.8 && !comboAwardedInChainRef.current) {
+      if (newCombo >= 6 && !comboAwardedInChainRef.current) {
         comboAwardedInChainRef.current = true;
         gameStore.incrementAchievement('comboKing', 1);
       }
@@ -1748,9 +1817,12 @@ export default function GameplayScreen({
       isAdjacent,
       isBlindMutator,
       isDaily,
+      isWithin8Neighbors,
       moveChicken,
       registerTimeout,
       showDailyIntro,
+      showLevelSplash,
+      showQuitConfirm,
       triggerPetAnim,
       triggerSkinSkill,
     ]
@@ -1762,47 +1834,65 @@ export default function GameplayScreen({
       setObstacle(type);
       if (type === 'thief') {
         audio.thiefFox();
-        if (slowMoTimerRef.current) {
-          clearInterval(slowMoTimerRef.current);
-          slowMoTimerRef.current = null;
+        // Fairly steal ONE active buff (or shave 1.5s if none active) instead of wiping all buffs
+        const activeBuffs = [];
+        if (hasShieldRef.current) activeBuffs.push('shield');
+        if (doubleScoreRef.current) activeBuffs.push('doublescore');
+        if (slowMoRef.current) activeBuffs.push('slowmo');
+        if (magnetRef.current) activeBuffs.push('magnet');
+        if (hasGoldenSeedRef.current) activeBuffs.push('golden_seed');
+
+        if (activeBuffs.length > 0) {
+          const stolen = activeBuffs[Math.floor(Math.random() * activeBuffs.length)];
+          if (stolen === 'shield') {
+            hasShieldRef.current = false;
+            shieldHitsRef.current = 0;
+            setHasShield(false);
+            setShieldHits(0);
+          } else if (stolen === 'doublescore') {
+            doubleScoreRef.current = false;
+            setDoubleScore(false);
+          } else if (stolen === 'slowmo') {
+            if (slowMoTimerRef.current) clearInterval(slowMoTimerRef.current);
+            slowMoTimerRef.current = null;
+            slowMoRef.current = false;
+            setSlowMoActive(false);
+            setSlowMoTimer(0);
+          } else if (stolen === 'magnet') {
+            if (magnetTimerRef.current) clearInterval(magnetTimerRef.current);
+            magnetTimerRef.current = null;
+            magnetRef.current = false;
+            setMagnetActive(false);
+            setMagnetTimer(0);
+          } else if (stolen === 'golden_seed') {
+            hasGoldenSeedRef.current = false;
+            setHasGoldenSeed(false);
+          }
+        } else {
+          timerVal.current = Math.max(2, timerVal.current - 1.5);
+          setTimer(timerVal.current);
         }
-        if (magnetTimerRef.current) {
-          clearInterval(magnetTimerRef.current);
-          magnetTimerRef.current = null;
-        }
-        if (revealTimerRef.current) {
-          clearTimeout(revealTimerRef.current);
-          revealTimerRef.current = null;
-        }
-        hasShieldRef.current = false;
-        doubleScoreRef.current = false;
-        slowMoRef.current = false;
-        magnetRef.current = false;
-        revealAllRef.current = false;
-        hasGoldenSeedRef.current = false;
-        setActivePowerup(null);
-        setPowerupTimer(0);
-        setHasShield(false);
-        setDoubleScore(false);
-        setSlowMoActive(false);
-        setMagnetActive(false);
-        setRevealAllActive(false);
       } else if (type === 'scramble' || type === 'wind') {
         if (type === 'wind') audio.windGust();
         else audio.obstacleScramble();
 
         const cur = chickenRef.current;
-        const limit = type === 'wind' ? 2 : 99;
-        let hiddenCount = 0;
-        const next = tilesRef.current.map((t) => {
-          const isOccupied = t.r === cur.r && t.c === cur.c;
-          if (t.state === 'revealed' && !t.isStart && !isOccupied && hiddenCount < limit) {
-            hiddenCount += 1;
-            return { ...t, state: 'hidden' };
-          }
-          return t;
-        });
-        commitTiles(next);
+        const limit = type === 'wind' ? 2 : 4;
+        const candidates = tilesRef.current.filter(
+          (t) => t.state === 'revealed' && !t.isStart && !(t.r === cur.r && t.c === cur.c)
+        );
+        const pickedKeys = new Set(
+          [...candidates]
+            .sort(() => Math.random() - 0.5)
+            .slice(0, limit)
+            .map((t) => `${t.r},${t.c}`)
+        );
+        if (pickedKeys.size > 0) {
+          const next = tilesRef.current.map((t) =>
+            pickedKeys.has(`${t.r},${t.c}`) ? { ...t, state: 'hidden' } : t
+          );
+          commitTiles(next);
+        }
       } else if (type === 'heat') {
         audio.mineExplosion();
         const drain = hasShieldRef.current || slowMoRef.current ? 0.6 : 1.2;
@@ -1822,6 +1912,7 @@ export default function GameplayScreen({
 
       if (resetRun) {
         warpStepUsedRef.current = false;
+        warpArmedRef.current = false;
         possessionUsedRef.current = false;
         blastResistanceUsedRef.current = false;
         mineSkipChargesRef.current = 0;
@@ -1831,15 +1922,23 @@ export default function GameplayScreen({
         clearedLevelsInRunRef.current = new Set();
         setMineSkipCharges(0);
         setRunSeedsEarned(0);
+        setWarpArmed(false);
+        setWarpAvailable(hasSkinSkill('space_warp_step', 'space'));
+      } else {
+        warpArmedRef.current = false;
+        setWarpArmed(false);
+        setWarpAvailable(hasSkinSkill('space_warp_step', 'space') && !warpStepUsedRef.current);
       }
 
       const activeMutatorIds = isDaily ? dailyConfig.activeMutators.map((m) => m.id) : [];
       const diff = getDifficultyConfig(lvl);
-      if (activeMutatorIds.includes('minefield')) diff.mineRate = Math.min(0.75, diff.mineRate + 0.15);
-      if (activeMutatorIds.includes('rush_hour')) diff.timerMax *= 0.5;
+      if (activeMutatorIds.includes('minefield')) diff.mineRate = Math.min(0.68, diff.mineRate + 0.15);
+      if (activeMutatorIds.includes('rush_hour')) {
+        diff.timerMax = Math.max(20, Math.round(diff.timerMax * 0.7));
+      }
       diffRef.current = diff;
 
-      const currentBiome = BIOMES.find((b) => b.tileStyle === equippedTile) || BIOMES[0];
+      const currentBiome = isDaily ? BIOMES[0] : getCampaignBiome(lvl);
       setBiome(currentBiome);
 
       const activeMods = [];
@@ -1848,7 +1947,13 @@ export default function GameplayScreen({
       }
       setModifiers(activeMods);
 
-      const newTiles = generateGrid(diff.rows, diff.cols, diff.mineRate, lvl, isDaily, activeMutatorIds);
+      const {
+        tiles: newTiles,
+        startR,
+        startC,
+        checkpointR,
+        checkpointC,
+      } = generateGrid(diff.rows, diff.cols, diff.mineRate, lvl, isDaily, activeMutatorIds);
 
       if (has('golden_touch') && Math.random() < 0.05) {
         const safeTiles = newTiles.filter((t) => !t.isMine && !t.isCheckpoint && !t.isStart && !t.powerup);
@@ -1858,8 +1963,6 @@ export default function GameplayScreen({
         }
       }
 
-      const startR = diff.rows - 1;
-      const startC = 0;
       const activePetId = isDaily ? dailyConfig.lockedPet.id : gameStore.getEquippedPet();
       setEquippedPetId(gameStore.getEquippedPet());
       setSeeds(gameStore.getSeeds());
@@ -1919,11 +2022,13 @@ export default function GameplayScreen({
       rowsColsRef.current = { rows: diff.rows, cols: diff.cols };
       setRows(diff.rows);
       setCols(diff.cols);
+      setCheckpointPos({ r: checkpointR, c: checkpointC });
       commitTiles(newTiles);
 
       chickenRef.current = { r: startR, c: startC };
       setChicken({ r: startR, c: startC });
-      setVisitedTiles([{ r: startR, c: startC }]);
+      moveSeqRef.current += 1;
+      setVisitedTiles([{ r: startR, c: startC, id: moveSeqRef.current }]);
 
       timerVal.current = startTime;
       timerMaxVal.current = startTime;
@@ -1949,13 +2054,14 @@ export default function GameplayScreen({
         gameStore.recordAchievementMax('earlyBird', lvl);
       }
 
-      setActivePowerup(null);
-      setPowerupTimer(0);
       setHasShield(false);
       setShieldHits(1);
       setDoubleScore(false);
       setMagnetActive(false);
       setSlowMoActive(false);
+      setSlowMoTimer(0);
+      setMagnetTimer(0);
+      setHasGoldenSeed(false);
       setRevealAllActive(false);
       setCombo(0);
       setVictoryWaves([]);
@@ -1979,15 +2085,15 @@ export default function GameplayScreen({
       setFloatingSeeds([]);
 
       setShowLevelSplash(true);
-      registerTimeout(() => setShowLevelSplash(false), 1200);
+      registerTimeout(() => setShowLevelSplash(false), 900);
     },
     [
       clearAllTimers,
       collectPowerup,
       commitTiles,
       dailyConfig,
-      equippedTile,
       has,
+      hasSkinSkill,
       isDaily,
       registerTimeout,
       triggerPetAnim,
@@ -2030,20 +2136,7 @@ export default function GameplayScreen({
       setTimer(timerVal.current);
 
       if (timerVal.current <= 0) {
-        if (hasSkinSkill('ghost_possession', 'ghost') && !possessionUsedRef.current) {
-          possessionUsedRef.current = true;
-          isInvincibleRef.current = true;
-          audio.powerupCollect();
-          timerVal.current = 10;
-          setTimer(10);
-          setChickenAnim('shield');
-          registerTimeout(() => {
-            isInvincibleRef.current = false;
-            if (phaseLockRef.current === 'playing') setChickenAnim('idle');
-          }, 1000);
-          return;
-        }
-        triggerGameOver('timeout');
+        handleTimeoutOrPossession();
       } else if (timerVal.current <= 5 && Math.random() < 0.25) {
         audio.timerLow();
       }
@@ -2055,7 +2148,7 @@ export default function GameplayScreen({
         timerRef.current = null;
       }
     };
-  }, [gamePhase, hasSkinSkill, registerTimeout, triggerGameOver]);
+  }, [gamePhase, handleTimeoutOrPossession]);
 
   // Obstacles + Active Biome Hazards (fire, wind)
   useEffect(() => {
@@ -2129,9 +2222,71 @@ export default function GameplayScreen({
     }
   };
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (showHelp) setShowHelp(false);
+        else if (gamePhaseRef.current === 'playing') setShowQuitConfirm((prev) => !prev);
+        return;
+      }
+      if (pauseRef.current || phaseLockRef.current !== 'playing') return;
+      const keyMap = {
+        ArrowUp: [-1, 0],
+        w: [-1, 0],
+        W: [-1, 0],
+        ArrowDown: [1, 0],
+        s: [1, 0],
+        S: [1, 0],
+        ArrowLeft: [0, -1],
+        a: [0, -1],
+        A: [0, -1],
+        ArrowRight: [0, 1],
+        d: [0, 1],
+        D: [0, 1],
+      };
+      const dir = keyMap[e.key];
+      if (!dir) return;
+      e.preventDefault();
+      const cur = chickenRef.current;
+      const adjTile = tilesRef.current.find(
+        (tile) => tile.r === cur.r + dir[0] && tile.c === cur.c + dir[1]
+      );
+      if (adjTile) executeTileStepRef.current?.(adjTile, true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showHelp]);
+
+  const handleTopBack = useCallback(() => {
+    if (
+      gamePhaseRef.current === 'playing' &&
+      (tileSeedsCollectedRef.current > 0 || clearedLevelsInRunRef.current.size > 0 || levelRef.current > 1)
+    ) {
+      setShowQuitConfirm(true);
+      return;
+    }
+    propsRef.current.onBack();
+  }, []);
+
+  const confirmVoluntaryExit = useCallback(() => {
+    setShowQuitConfirm(false);
+    clearAllTimers();
+    const exitHandler = propsRef.current.onVoluntaryExit;
+    if (exitHandler) {
+      exitHandler({
+        level: levelRef.current,
+        clearedCount: clearedLevelsInRunRef.current.size,
+        tileSeeds: isReplayAttemptRef.current ? 0 : tileSeedsCollectedRef.current,
+        runSeeds: runSeedsEarnedRef.current + tileSeedsCollectedRef.current,
+      });
+    } else {
+      propsRef.current.onBack();
+    }
+  }, [clearAllTimers]);
+
   const handleLongPress = useCallback(
     (rawTile) => {
-      if (frozen || showDailyIntro) return;
+      if (frozen || showDailyIntro || showLevelSplash || showQuitConfirm) return;
       if (phaseLockRef.current !== 'playing') return;
       const tile = tilesRef.current.find((t) => t.r === rawTile.r && t.c === rawTile.c);
       if (!tile) return;
@@ -2141,7 +2296,7 @@ export default function GameplayScreen({
       const currentPeek = peekCountRef.current + 1;
       peekCountRef.current = currentPeek;
 
-      let cost = has('fast_peek') ? 0.5 : 1;
+      let cost = has('fast_peek') ? 1 : 2;
       if (hasSkinSkill('ninja_smoke_bomb', 'ninja') && currentPeek % 3 === 0) {
         cost = 0;
       }
@@ -2150,15 +2305,11 @@ export default function GameplayScreen({
       setTimer(timerVal.current);
 
       if (timerVal.current <= 0) {
-        triggerGameOver('timeout');
+        handleTimeoutOrPossession();
         return;
       }
 
       audio.peek();
-      comboRef.current = 0;
-      comboMultRef.current = 1;
-      comboAwardedInChainRef.current = false;
-      setCombo(0);
 
       commitTiles(
         tilesRef.current.map((t) =>
@@ -2180,7 +2331,18 @@ export default function GameplayScreen({
         }, 3000);
       }
     },
-    [commitTiles, frozen, has, hasSkinSkill, isAdjacent, registerTimeout, showDailyIntro, triggerGameOver]
+    [
+      commitTiles,
+      frozen,
+      handleTimeoutOrPossession,
+      has,
+      hasSkinSkill,
+      isAdjacent,
+      registerTimeout,
+      showDailyIntro,
+      showLevelSplash,
+      showQuitConfirm,
+    ]
   );
 
   // Responsive grid sizing (fits 9 columns cleanly on 360px phones)
@@ -2240,7 +2402,7 @@ export default function GameplayScreen({
 
       <TopBar
         title={isDaily ? 'DAILY RUN' : biome.name.toUpperCase()}
-        onBack={onBack}
+        onBack={handleTopBack}
         showSeeds={false}
         petOverride={finalPet}
         onHelp={() => setShowHelp(true)}
@@ -2285,16 +2447,18 @@ export default function GameplayScreen({
         </div>
 
         <div className="hud-row hud-row--bottom">
-          <div className="hud-powerup-slot">
-            {activePowerup ? (
-              <div className="hud-powerup-active">
-                {getPowerupIcon(activePowerup, 20)}
-                {powerupTimer > 0 && <span className="hud-powerup-timer">{powerupTimer}s</span>}
-              </div>
-            ) : (
-              <div className="hud-powerup-empty">No Buff</div>
-            )}
-          </div>
+          {warpAvailable && (
+            <button
+              type="button"
+              className={`hud-warp-btn ${warpArmed ? 'hud-warp-btn--armed' : ''}`}
+              onClick={() => {
+                warpArmedRef.current = !warpArmedRef.current;
+                setWarpArmed(warpArmedRef.current);
+              }}
+            >
+              ⚡ {warpArmed ? 'TAP TILE' : 'WARP'}
+            </button>
+          )}
 
           <div className="hud-status-row">
             {combo > 1 && (
@@ -2314,9 +2478,28 @@ export default function GameplayScreen({
                 <span>2X</span>
               </div>
             )}
+            {hasGoldenSeed && (
+              <div className="hud-badge hud-badge--double flex items-center gap-1">
+                <Sprite sheet="items" frame="golden_seed" size={15} />
+                <span>GOLD</span>
+              </div>
+            )}
             {slowMoActive && (
-              <div className="hud-badge hud-badge--slow flex items-center">
+              <div className="hud-badge hud-badge--slow flex items-center gap-1">
                 <Sprite sheet="items" frame="slowmo" size={15} />
+                <span>{slowMoTimer}s</span>
+              </div>
+            )}
+            {magnetActive && (
+              <div className="hud-badge hud-badge--combo flex items-center gap-1">
+                <Sprite sheet="items" frame="magnet" size={15} />
+                <span>{magnetTimer}s</span>
+              </div>
+            )}
+            {revealAllActive && (
+              <div className="hud-badge hud-badge--shield flex items-center gap-1">
+                <Sprite sheet="items" frame="reveal" size={15} />
+                <span>SCAN</span>
               </div>
             )}
             {mineSkipCharges > 0 && (
@@ -2325,6 +2508,18 @@ export default function GameplayScreen({
                 <span>{mineSkipCharges}</span>
               </div>
             )}
+            {!warpAvailable &&
+              combo <= 1 &&
+              !hasShield &&
+              !doubleScore &&
+              !hasGoldenSeed &&
+              !slowMoActive &&
+              !magnetActive &&
+              !revealAllActive &&
+              mineSkipCharges <= 0 &&
+              modifiers.length === 0 && (
+                <div className="hud-powerup-empty">No Buff</div>
+              )}
             {modifiers.map((mod) => (
               <div key={mod} className="hud-badge hud-badge--biome uppercase text-[10px]">
                 {mod}
@@ -2357,13 +2552,17 @@ export default function GameplayScreen({
           }}
         >
           {tiles.map((tile) => {
+            const adj = isAdjacent(tile, chicken);
             const showShadow =
               !isBlindMutator &&
               hasSkinSkill('ninja_assassins_eye', 'ninja') &&
+              adj &&
               tile.state === 'hidden' &&
               tile.isMine;
 
             const isCurrent = tile.r === chicken.r && tile.c === chicken.c;
+            const isWarpTarget =
+              warpArmed && tile.state === 'revealed' && !adj && !isCurrent;
             const dist = Math.max(Math.abs(tile.r - chicken.r), Math.abs(tile.c - chicken.c));
             const isFoggy = biome.hazard === 'fog' && !revealAllActive && dist > 2;
 
@@ -2372,7 +2571,8 @@ export default function GameplayScreen({
                 key={`${tile.r}-${tile.c}`}
                 tile={tile}
                 tileStyle={equippedTile !== 'classic' ? equippedTile : biome.tileStyle}
-                isAdjacent={isAdjacent(tile, chicken)}
+                isAdjacent={adj}
+                isWarpTarget={isWarpTarget}
                 onTap={(t) => executeTileStep(t, true)}
                 onLongPress={handleLongPress}
                 cellW={cellSize.w}
@@ -2389,8 +2589,8 @@ export default function GameplayScreen({
               key={waveId}
               className="success-ring"
               style={{
-                left: (cols - 1) * (cellSize.w + 3) + cellSize.w / 2,
-                top: cellSize.h / 2,
+                left: checkpointPos.c * (cellSize.w + 3) + cellSize.w / 2,
+                top: checkpointPos.r * (cellSize.h + 3) + cellSize.h / 2,
                 animationDelay: `${idx * 0.18}s`,
               }}
             />
@@ -2421,7 +2621,7 @@ export default function GameplayScreen({
 
                   return (
                     <TrailParticle
-                      key={`trail-${pos.r}-${pos.c}-${j}`}
+                      key={`trail-${pos.id ?? i}-${j}`}
                       x={centerX + offsetX}
                       y={centerY + offsetY}
                       trailId={equippedTrail}
@@ -2489,7 +2689,32 @@ export default function GameplayScreen({
 
       {level === 1 && gamePhase === 'playing' && (
         <div className="hint-bar">
-          Tap or swipe adjacent stone • Numbers show nearby mines • Long-press to peek (-1s)
+          Tap, swipe, or arrow keys to hop • Numbers show nearby mines • Long-press to peek (-2s)
+        </div>
+      )}
+
+      {showQuitConfirm && (
+        <div className="modal-backdrop modal-backdrop--visible">
+          <div className="modal-card p-6 text-center max-w-xs w-full">
+            <div className="mo-title mb-2" style={{ fontSize: '24px' }}>
+              LEAVE RUN?
+            </div>
+            <p className="text-secondary text-sm font-semibold mb-5">
+              Collected seeds ({tileSeedsCollected}) and progress so far will be saved.
+            </p>
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                className="mo-btn mo-btn--retry"
+                onClick={() => setShowQuitConfirm(false)}
+              >
+                KEEP PLAYING
+              </button>
+              <button type="button" className="mo-btn mo-btn--home" onClick={confirmVoluntaryExit}>
+                SAVE & EXIT
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -2534,9 +2759,9 @@ export default function GameplayScreen({
             title="Gameplay Tips"
             onClose={() => setShowHelp(false)}
             content={[
-              { heading: 'Movement', text: 'Tap or swipe to move onto adjacent tiles. Watch the golden glow around reachable stones.' },
+              { heading: 'Movement', text: 'Tap, swipe, or use Arrow / WASD keys to hop onto adjacent tiles.' },
               { heading: 'Mine Numbers', text: 'Revealed tiles show how many mines hide in the 8 surrounding squares (watch for disguised traps at Level 8+!).' },
-              { heading: 'Peek', text: 'Long-press any adjacent hidden stone to peek briefly (-1s). Real mines flash red!' },
+              { heading: 'Peek', text: 'Long-press any adjacent hidden stone to peek (-2s; -1s with Quick Eyes) without breaking combo!' },
               { heading: 'Power-Ups & Hazards', text: 'Grab Shields, Slow-Mo Hourglasses, Spyglass Reveals, Magnets, and 2X Stars. Watch for Biome hazards!' },
             ]}
           />

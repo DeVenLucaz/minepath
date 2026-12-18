@@ -152,6 +152,30 @@
 .hud-badge--skip { background: rgba(236, 72, 153, 0.3); border-color: #F9A8D4; }
 .hud-badge--biome { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.3); }
 
+.hud-warp-btn {
+  font-family: var(--font-header);
+  font-size: 10px;
+  font-weight: 900;
+  padding: 3px 9px;
+  border-radius: 9px;
+  border: 1.5px solid #38BDF8;
+  background: rgba(14, 165, 233, 0.25);
+  color: #BAE6FD;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.hud-warp-btn--armed {
+  background: #0284C7;
+  color: #FFFFFF;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
+}
+
+.hud-warp-btn:active {
+  transform: scale(0.95);
+}
+
 /* Board */
 .grid-container {
   flex: 1;
@@ -220,6 +244,10 @@
 .tile-revealed {
   animation: tileFlip 0.18s ease;
   box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35);
+}
+
+.tile-warp-target {
+  box-shadow: 0 0 0 2px #38BDF8, 0 0 10px rgba(56, 189, 248, 0.7) !important;
 }
 
 .tile-current {

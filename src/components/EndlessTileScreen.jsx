@@ -41,10 +41,51 @@ const GRID_SIZE = 6;
 const ROWS_PER_FLOOR = 6;
 const INITIAL_SCROLL_SPEED = 0.5;
 
-function generateRow(rowNum, difficulty, forceSafeCol = null) {
+const ENDLESS_ADJ_COLORS = {
+  1: '#93C5FD',
+  2: '#86EFAC',
+  3: '#FCA5A5',
+  4: '#C4B5FD',
+  5: '#FCD34D',
+  6: '#67E8F9',
+  7: '#F9A8D4',
+  8: '#FFFFFF',
+};
+
+function recomputeEndlessAdjMines(rows) {
+  return rows.map((row, r) =>
+    row.map((tile, c) => {
+      if (tile.isMine) return { ...tile, adjMines: 0 };
+      let count = 0;
+      for (let dr = -1; dr <= 1; dr += 1) {
+        for (let dc = -1; dc <= 1; dc += 1) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr >= 0 && nr < rows.length && nc >= 0 && nc < row.length && rows[nr][nc]?.isMine) {
+            count += 1;
+          }
+        }
+      }
+      return { ...tile, adjMines: count };
+    })
+  );
+}
+
+function pickNextSafeCol(prevCol) {
+  const options = [];
+  for (let dc = -1; dc <= 1; dc += 1) {
+    const nc = prevCol + dc;
+    if (nc >= 0 && nc < GRID_SIZE) options.push(nc);
+  }
+  return options[Math.floor(Math.random() * options.length)];
+}
+
+function generateRow(rowNum, difficulty, forceSafeCol = null, corridorCol = null) {
   const isSpecialFloor = rowNum % ROWS_PER_FLOOR === 0 && rowNum > 0;
   const isSafeFloor = (Math.floor(rowNum / ROWS_PER_FLOOR) + 1) % 5 === 0;
   const makeAllSafe = isSafeFloor || isSpecialFloor || forceSafeCol !== null;
+  const guaranteedCol = forceSafeCol !== null ? forceSafeCol : corridorCol;
 
   let mineCount = 1;
   if (!makeAllSafe) {
@@ -57,15 +98,16 @@ function generateRow(rowNum, difficulty, forceSafeCol = null) {
     state: isSafeFloor || isSpecialFloor ? 'revealed' : idx === forceSafeCol ? 'revealed' : 'hidden',
     isMine: false,
     hasSeed: !isSafeFloor && !isSpecialFloor && idx !== forceSafeCol && Math.random() < 0.28,
+    adjMines: 0,
   }));
 
   if (!isSafeFloor && !isSpecialFloor) {
     let placed = 0;
     let attempts = 0;
-    while (placed < mineCount && attempts < 20) {
+    while (placed < mineCount && attempts < 24) {
       attempts += 1;
       const c = Math.floor(Math.random() * GRID_SIZE);
-      if (c === forceSafeCol) continue;
+      if (c === guaranteedCol) continue;
       if (!row[c].isMine) {
         row[c].isMine = true;
         row[c].hasSeed = false;
@@ -79,13 +121,19 @@ function generateRow(rowNum, difficulty, forceSafeCol = null) {
 
 function buildInitialEndlessSim() {
   const initialRows = [];
+  let safeCol = 2;
   for (let i = 1; i <= 10; i += 1) {
-    // Guarantee spawn row (index 2) is safe at column 2
-    initialRows.push(generateRow(i, 40, i === 3 ? 2 : null));
+    safeCol = i <= 3 ? 2 : pickNextSafeCol(safeCol);
+    // Guarantee spawn row (index 2) is safe at column 2 + continuous safe corridor upward
+    initialRows.push(generateRow(i, 40, i === 3 ? 2 : null, safeCol));
   }
+  const equippedPet = gameStore.getEquippedPet();
+  const equippedSkin = gameStore.getEquippedSkin();
+  const skills = playerStore.getSkills();
   return {
-    rows: initialRows,
+    rows: recomputeEndlessAdjMines(initialRows),
     chicken: { r: 2, c: 2 },
+    safeCol,
     scrollPos: 0,
     rowCount: 1,
     totalRowsGenerated: 10,
@@ -96,6 +144,9 @@ function buildInitialEndlessSim() {
     lavaElapsed: 0,
     galaxyCooldown: 0,
     runSeeds: 0,
+    saveCharges: equippedPet === 'bunn_bunn' ? 1 : 0,
+    shadowReady: equippedSkin === 'ninja' && skills.includes('ninja_shadow_step'),
+    runRecorded: false,
     gameOver: false,
   };
 }
@@ -122,9 +173,12 @@ export default function EndlessTileScreen({ onBack }) {
   const [showHelp, setShowHelp] = useState(false);
   const [lavaTimer, setLavaTimer] = useState(0);
   const [hazardNote, setHazardNote] = useState('');
+  const [totalSeeds, setTotalSeeds] = useState(() => gameStore.getSeeds());
+  const [saveCharges, setSaveCharges] = useState(bootSim.saveCharges);
   const [cellSize, setCellSize] = useState(computeEndlessCellSize);
 
   const equippedSkin = useMemo(() => gameStore.getEquippedSkin(), []);
+  const touchStartRef = useRef(null);
   const requestRef = useRef(null);
   const noteTimeoutRef = useRef(null);
   const lastFrameRef = useRef(0);
@@ -154,22 +208,31 @@ export default function EndlessTileScreen({ onBack }) {
     noteTimeoutRef.current = setTimeout(() => setHazardNote(''), 1400);
   }, []);
 
+  const saveRunProgress = useCallback(() => {
+    const s = simRef.current;
+    if (s.runRecorded) return;
+    s.runRecorded = true;
+    gameStore.updateBestEndless(s.floor);
+    gameStore.recordAchievementMax('seedSnatcher', s.runSeeds);
+    if (s.floor > 1 || s.runSeeds > 0) {
+      gameStore.addLeaderboardEntry({
+        level: s.floor,
+        seeds: s.runSeeds,
+        mode: 'endless',
+      });
+      const nestLvl = gameStore.getBuildings().nest || 0;
+      playerStore.addXP(Math.floor(s.floor * 12 * getNestXpMult(nestLvl)));
+    }
+  }, []);
+
   const endRun = useCallback(() => {
     const s = simRef.current;
     if (s.gameOver) return;
     s.gameOver = true;
     setIsGameOver(true);
     audio.gameOver();
-    gameStore.updateBestEndless(s.floor);
-    gameStore.recordAchievementMax('seedSnatcher', s.runSeeds);
-    gameStore.addLeaderboardEntry({
-      level: s.floor,
-      seeds: s.runSeeds,
-      mode: 'endless',
-    });
-    const nestLvl = gameStore.getBuildings().nest || 0;
-    playerStore.addXP(Math.floor(s.floor * 12 * getNestXpMult(nestLvl)));
-  }, []);
+    saveRunProgress();
+  }, [saveRunProgress]);
 
   const syncView = useCallback(() => {
     const s = simRef.current;
@@ -181,6 +244,21 @@ export default function EndlessTileScreen({ onBack }) {
     setDifficulty(s.difficulty);
     setRunSeeds(s.runSeeds);
     setLavaTimer(s.lavaElapsed);
+    setSaveCharges(s.saveCharges);
+    setTotalSeeds(gameStore.getSeeds());
+  }, []);
+
+  const awardEndlessSeed = useCallback((s, tile) => {
+    if (!tile?.hasSeed) return;
+    tile.hasSeed = false;
+    let amt = getEndlessTileSeedAmount(s.floor);
+    if (playerStore.getSkills().includes('seed_finder') && Math.random() < 0.08) {
+      amt += 1;
+    }
+    s.runSeeds += amt;
+    gameStore.addSeeds(amt);
+    gameStore.recordAchievementMax('seedSnatcher', s.runSeeds);
+    audio.seedCollect();
   }, []);
 
   const stepChicken = useCallback(
@@ -196,10 +274,34 @@ export default function EndlessTileScreen({ onBack }) {
       target.state = 'revealed';
 
       if (target.isMine) {
-        audio.vibrate([90, 40, 90]);
-        syncView();
-        endRun();
-        return;
+        const skills = playerStore.getSkills();
+        const canSpaceDodge = equippedSkin === 'space' && skills.includes('space_zero_gravity') && Math.random() < 0.15;
+        const canGhostPhase = equippedSkin === 'ghost' && skills.includes('ghost_phase_through') && Math.random() < 0.2;
+        const canTough = skills.includes('tough_feathers') && Math.random() < 0.05;
+
+        if (s.shadowReady) {
+          s.shadowReady = false;
+          target.isMine = false;
+          s.rows = recomputeEndlessAdjMines(s.rows);
+          flashHazard('SHADOW STEP SAVE!');
+          audio.powerupCollect();
+        } else if (s.saveCharges > 0) {
+          s.saveCharges -= 1;
+          target.isMine = false;
+          s.rows = recomputeEndlessAdjMines(s.rows);
+          flashHazard('BUNN-BUNN SAVE!');
+          audio.powerupCollect();
+        } else if (canSpaceDodge || canGhostPhase || canTough) {
+          target.isMine = false;
+          s.rows = recomputeEndlessAdjMines(s.rows);
+          flashHazard('DODGED MINE!');
+          audio.powerupCollect();
+        } else {
+          audio.vibrate([90, 40, 90]);
+          syncView();
+          endRun();
+          return;
+        }
       }
 
       audio.safeTap();
@@ -207,20 +309,7 @@ export default function EndlessTileScreen({ onBack }) {
       s.lavaElapsed = 0;
       gameStore.incrementAchievement('roadRunner', 1);
 
-      const collectEndlessSeed = (tile) => {
-        if (!tile?.hasSeed) return;
-        tile.hasSeed = false;
-        let amt = getEndlessTileSeedAmount(s.floor);
-        if (playerStore.getSkills().includes('seed_finder') && Math.random() < 0.08) {
-          amt += 1;
-        }
-        s.runSeeds += amt;
-        gameStore.addSeeds(amt);
-        gameStore.recordAchievementMax('seedSnatcher', s.runSeeds);
-        audio.seedCollect();
-      };
-
-      collectEndlessSeed(target);
+      awardEndlessSeed(s, target);
 
       // Ice hazard: 22% chance to glide 1 extra safe tile in same direction
       if (allowIceSlide && s.theme.hazard === 'ice' && Math.random() < 0.22) {
@@ -231,7 +320,8 @@ export default function EndlessTileScreen({ onBack }) {
           if (!slideTarget.isMine) {
             slideTarget.state = 'revealed';
             s.chicken = { r: sr, c: sc };
-            collectEndlessSeed(slideTarget);
+            gameStore.incrementAchievement('roadRunner', 1);
+            awardEndlessSeed(s, slideTarget);
             flashHazard('ICE SLIP!');
           }
         }
@@ -239,7 +329,7 @@ export default function EndlessTileScreen({ onBack }) {
 
       syncView();
     },
-    [endRun, flashHazard, syncView]
+    [awardEndlessSeed, endRun, equippedSkin, flashHazard, syncView]
   );
 
   const advanceFrame = useCallback(() => {
@@ -254,7 +344,9 @@ export default function EndlessTileScreen({ onBack }) {
       if (s.scrollPos >= 1) {
         s.scrollPos -= 1;
         s.totalRowsGenerated += 1;
-        s.rows = [...s.rows.slice(1), generateRow(s.totalRowsGenerated, s.difficulty)];
+        s.safeCol = pickNextSafeCol(s.safeCol);
+        const newRow = generateRow(s.totalRowsGenerated, s.difficulty, null, s.safeCol);
+        s.rows = recomputeEndlessAdjMines([...s.rows.slice(1), newRow]);
         s.chicken = { r: s.chicken.r - 1, c: s.chicken.c };
 
         if (s.chicken.r < 0) {
@@ -274,7 +366,8 @@ export default function EndlessTileScreen({ onBack }) {
           const pet = PETS.find((p) => p.id === equippedPetId) || null;
           const petLvl = pet ? gameStore.getPetLevel(pet.id) : 1;
           const abilityPower = getPetAbilityPower(buildings.playground || 0, petLvl);
-          const hasSeedFinder = playerStore.getSkills().includes('seed_finder');
+          const skills = playerStore.getSkills();
+          const hasSeedFinder = skills.includes('seed_finder');
           const { seeds: floorSeeds, feathers: floorFeathers } = getEndlessFloorBonus(clearedFloor, {
             siloLevel: buildings.silo || 0,
             hasSeedFinder,
@@ -284,6 +377,20 @@ export default function EndlessTileScreen({ onBack }) {
           s.runSeeds += floorSeeds;
           gameStore.addSeeds(floorSeeds);
           gameStore.recordAchievementMax('seedSnatcher', s.runSeeds);
+
+          if (pet?.bonus === 'safe_reveal' && s.rows[s.chicken.r + 1]) {
+            const safeAbove = s.rows[s.chicken.r + 1].filter((t) => !t.isMine && t.state === 'hidden');
+            if (safeAbove.length > 0) {
+              safeAbove[Math.floor(Math.random() * safeAbove.length)].state = 'revealed';
+            }
+          }
+          if (pet?.bonus === 'mine_skip' && s.floor % 5 === 0 && s.saveCharges < 1) {
+            s.saveCharges = 1;
+          }
+          if (equippedSkin === 'ninja' && skills.includes('ninja_shadow_step')) {
+            s.shadowReady = true;
+          }
+
           if (floorFeathers > 0) {
             playerStore.addFeathers(floorFeathers);
             audio.featherEarned();
@@ -330,6 +437,8 @@ export default function EndlessTileScreen({ onBack }) {
           if (altCol >= 0 && altCol < GRID_SIZE && curRow && !curRow[altCol].isMine) {
             curRow[altCol].state = 'revealed';
             s.chicken = { r: s.chicken.r, c: altCol };
+            gameStore.incrementAchievement('roadRunner', 1);
+            awardEndlessSeed(s, curRow[altCol]);
             flashHazard('GRAVITY PULL!');
           }
         }
@@ -345,8 +454,10 @@ export default function EndlessTileScreen({ onBack }) {
       setDifficulty(s.difficulty);
       setRunSeeds(s.runSeeds);
       setLavaTimer(s.lavaElapsed);
+      setSaveCharges(s.saveCharges);
+      setTotalSeeds(gameStore.getSeeds());
     }
-  }, [endRun, flashHazard, syncView]);
+  }, [awardEndlessSeed, endRun, equippedSkin, flashHazard, syncView]);
 
   useEffect(() => {
     gameLoopRef.current = advanceFrame;
@@ -380,6 +491,72 @@ export default function EndlessTileScreen({ onBack }) {
     };
   }, []);
 
+  const stepChickenRef = useRef(stepChicken);
+  useEffect(() => {
+    stepChickenRef.current = stepChicken;
+  }, [stepChicken]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === ' ' || e.key === 'p' || e.key === 'P') {
+        if (!simRef.current.gameOver && !showHelpRef.current) {
+          e.preventDefault();
+          setIsPaused((prev) => !prev);
+        }
+        return;
+      }
+      if (isPausedRef.current || simRef.current.gameOver || showHelpRef.current) return;
+      const keyMap = {
+        ArrowUp: [1, 0],
+        w: [1, 0],
+        W: [1, 0],
+        ArrowDown: [-1, 0],
+        s: [-1, 0],
+        S: [-1, 0],
+        ArrowLeft: [0, -1],
+        a: [0, -1],
+        A: [0, -1],
+        ArrowRight: [0, 1],
+        d: [0, 1],
+        D: [0, 1],
+      };
+      const dir = keyMap[e.key];
+      if (!dir) return;
+      e.preventDefault();
+      stepChickenRef.current(dir[0], dir[1]);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleTouchStartGrid = (e) => {
+    const t = e.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleTouchEndGrid = (e) => {
+    if (!touchStartRef.current || isPaused || isGameOver || showHelp) {
+      touchStartRef.current = null;
+      return;
+    }
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStartRef.current.x;
+    const dy = t.clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+    if (Math.abs(dx) < 32 && Math.abs(dy) < 32) return;
+
+    // Visually higher rows have higher array index (`rows.slice().reverse()`)
+    const dir =
+      Math.abs(dx) > Math.abs(dy)
+        ? dx > 0
+          ? [0, 1]
+          : [0, -1]
+        : dy < 0
+        ? [1, 0]
+        : [-1, 0];
+    stepChicken(dir[0], dir[1]);
+  };
+
   const handleTileClick = (r, c) => {
     if (isPaused || isGameOver || showHelp) return;
     const cur = simRef.current.chicken;
@@ -391,23 +568,25 @@ export default function EndlessTileScreen({ onBack }) {
   };
 
   const handleExit = () => {
+    saveRunProgress();
     audio.stopEndlessBackground();
     onBack();
   };
 
-  const isSafeFloor = floor % 5 === 0;
   const currentTileStyle = TILE_STYLES.find((s) => s.id === theme.id) || TILE_STYLES[0];
 
   return (
     <div
       className={`endless-screen theme-${theme.id}`}
       style={{ background: `linear-gradient(160deg, ${theme.color} 0%, #0f172a 100%)` }}
+      onTouchStart={handleTouchStartGrid}
+      onTouchEnd={handleTouchEndGrid}
     >
       <TopBar
         title="ENDLESS"
         onBack={handleExit}
         showSeeds={true}
-        seeds={gameStore.getSeeds()}
+        seeds={totalSeeds}
         onHelp={() => setShowHelp(true)}
       />
 
@@ -428,8 +607,14 @@ export default function EndlessTileScreen({ onBack }) {
         </div>
         <div className="hud-item items-end">
           <span className="hud-label">Loot / Diff</span>
-          <span className="hud-val text-gold">
-            +{runSeeds} · {difficulty}%
+          <span className="hud-val text-gold flex items-center gap-1">
+            <span>+{runSeeds} · {difficulty}%</span>
+            {saveCharges > 0 && (
+              <span className="inline-flex items-center gap-0.5 text-sky-300 text-xs">
+                <Sprite sheet="items" frame="shield" size={13} />
+                {saveCharges}
+              </span>
+            )}
           </span>
         </div>
         <div className="hud-progress-wrap">
@@ -482,7 +667,19 @@ export default function EndlessTileScreen({ onBack }) {
                     }}
                   >
                     {tile.state === 'revealed' && !tile.isMine && !tile.hasSeed && (
-                      <CheckIcon size={15} className="text-white/65 mx-auto" />
+                      tile.adjMines > 0 ? (
+                        <span
+                          className="tile-adj-num"
+                          style={{
+                            color: ENDLESS_ADJ_COLORS[tile.adjMines] || '#FFF',
+                            fontSize: `${Math.max(13, Math.round(cellSize * 0.44))}px`,
+                          }}
+                        >
+                          {tile.adjMines}
+                        </span>
+                      ) : (
+                        <CheckIcon size={15} className="text-white/65 mx-auto" />
+                      )
                     )}
                     {tile.hasSeed && !isFogged && !(isGameOver && tile.isMine) && (
                       <Sprite sheet="items" frame="seed" size={Math.round(cellSize * 0.56)} />
@@ -516,29 +713,29 @@ export default function EndlessTileScreen({ onBack }) {
       </div>
 
       <div className="endless-controls">
-        {isSafeFloor && !isGameOver && (
-          <button
-            type="button"
-            className="btn-pause"
-            onClick={() => {
-              setIsPaused((prev) => !prev);
-              audio.init();
-            }}
-          >
-            {isPaused ? 'RESUME' : 'PAUSE'}
-          </button>
-        )}
-        {!isSafeFloor && !isGameOver && (
-          <button type="button" className="btn-end" onClick={handleExit}>
-            END RUN
-          </button>
+        {!isGameOver && (
+          <>
+            <button
+              type="button"
+              className="btn-pause"
+              onClick={() => {
+                setIsPaused((prev) => !prev);
+                audio.init();
+              }}
+            >
+              {isPaused ? 'RESUME' : 'PAUSE'}
+            </button>
+            <button type="button" className="btn-end" onClick={handleExit}>
+              END & SAVE
+            </button>
+          </>
         )}
       </div>
 
       {isPaused && (
         <div className="pause-overlay">
           <h2 className="text-4xl font-black text-gold mb-2">PAUSED</h2>
-          <p className="text-secondary font-bold uppercase tracking-widest mb-8">Safe Floor {floor}</p>
+          <p className="text-secondary font-bold uppercase tracking-widest mb-8">Floor {floor} • +{runSeeds} Seeds</p>
           <button
             type="button"
             className="btn-retry"
@@ -547,7 +744,7 @@ export default function EndlessTileScreen({ onBack }) {
             RESUME
           </button>
           <button type="button" className="btn-exit" onClick={handleExit}>
-            QUIT
+            SAVE & EXIT
           </button>
         </div>
       )}
@@ -578,8 +775,8 @@ export default function EndlessTileScreen({ onBack }) {
             title="Endless Mode"
             onClose={() => setShowHelp(false)}
             content={[
-              { heading: 'Goal', text: 'Tap adjacent tiles to climb as rows scroll downward — never cross the bottom red laser line!' },
-              { heading: 'Safe Floors', text: 'Every 5th floor is mine-free and lets you pause.' },
+              { heading: 'Goal', text: 'Tap, swipe, or use Arrow / WASD keys to climb as rows scroll down — numbers show nearby mines, and a safe path always leads forward!' },
+              { heading: 'Safe Floors & Save', text: 'You can Pause or Save & End anytime cleanly! Every 5th floor is mine-free and grants a zone break.' },
               { heading: 'Zone Hazards', text: 'Lava burns if you stand still >4s, Glacier slides 22% of hops, Swamp hides distant tiles with mist, and Galaxy shifts sideways every ~3.2s.' },
             ]}
           />

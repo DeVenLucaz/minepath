@@ -180,6 +180,37 @@ export default function App() {
     [isDaily]
   );
 
+  // ── Voluntary exit mid-run — save collected tile seeds & record progress ──
+  const handleVoluntaryExit = useCallback(
+    (data) => {
+      if (!isDaily) {
+        if (data.tileSeeds > 0) {
+          gameStore.addSeeds(data.tileSeeds);
+        }
+        const highestCleared = data.level > 1 ? data.level - 1 : 0;
+        if (highestCleared > 0) {
+          gameStore.updateBestLevel(highestCleared);
+          gameStore.addLeaderboardEntry({
+            level: highestCleared,
+            seeds: data.runSeeds || data.tileSeeds || 0,
+            mode: 'classic',
+          });
+          const buildings = gameStore.getBuildings();
+          const xpMult = getNestXpMult(buildings.nest || 0);
+          playerStore.addXP(Math.floor(highestCleared * 4 * xpMult));
+        }
+      } else {
+        const daily = gameStore.getDailyChallenge();
+        if (!daily.played) {
+          if (data.tileSeeds > 0) gameStore.addSeeds(data.tileSeeds);
+          gameStore.setDailyPlayed(data.runSeeds || data.tileSeeds || 0, { completed: false });
+        }
+      }
+      goHome();
+    },
+    [goHome, isDaily]
+  );
+
   const handleTutorialComplete = () => {
     setShowTutorial(false);
     audio.init();
@@ -233,6 +264,7 @@ export default function App() {
               isDaily={isDaily}
               onGameOver={handleGameOver}
               onLevelComplete={handleLevelComplete}
+              onVoluntaryExit={handleVoluntaryExit}
               onBack={goHome}
               frozen={false}
             />

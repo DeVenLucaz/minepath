@@ -40,3 +40,11 @@ export const BIOMES = [
     description: 'Strong gusts can push you and hide safe tiles.'
   }
 ];
+
+export function getCampaignBiome(level) {
+  const lvl = Math.max(1, Math.floor(Number(level) || 1));
+  if (lvl <= 3) return BIOMES[0]; // Meadows warmup
+  const rotation = [BIOMES[4], BIOMES[1], BIOMES[2], BIOMES[3], BIOMES[0]];
+  const band = Math.floor((lvl - 4) / 3) % rotation.length;
+  return rotation[band] || BIOMES[0];
+}

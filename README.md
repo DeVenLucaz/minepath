@@ -18,10 +18,10 @@ Works offline in both mobile browsers and Capacitor Android builds — all carto
 
 ## How to Play
 
-- **Tap or swipe adjacent tiles** (up, down, left, right, or use the D-pad) to step onto them
+- **Tap, swipe, or use Arrow / WASD keys** to hop onto adjacent tiles
 - **Read real Minesweeper numbers** (`1–8`) revealed on safe tiles showing how many adjacent neighbors contain TNT mines
-- **Peek safely** by long-pressing (mobile) or right-clicking (desktop) an adjacent hidden tile before stepping
-- **Reach the Checkered Flag** in the top-right corner before the timer hits zero
+- **Peek safely** by long-pressing an adjacent hidden tile (`-2s`, or `-1s` with *Quick Eyes*) before stepping — peeking keeps your combo streak alive!
+- **Reach the Checkered Flag** before the timer hits zero (start & flag corners rotate across levels!)
 - **Collect Seeds & Power-ups** (`Shield`, `Slow-Mo`, `Reveal`, `Magnet`, `2x Score`, and `Golden Seed`)
 - Watch out for **fake-safe warning tiles**, **timed obstacles**, and **biome hazards**!
 
@@ -34,26 +34,26 @@ Works offline in both mobile browsers and Capacitor Android builds — all carto
 - Beveled 3D cartoon UI buttons, carved stone tiles, Web Audio API synthesizer SFX + music loops, and haptic vibration feedback (with toggle controls in Settings)
 
 ### 🏡 The Sanctuary & Hatchery
-- **Seed Silo** *(max Lv.10)* — Gathers passive seeds while you're away and increases level completion loot (`+10%/lvl`)
-- **Training Nest** *(max Lv.6)* — Speeds up egg incubation (`-15%/lvl`, up to `-90%`), boosts clear XP (`+20%/lvl`), and slows timer drain
-- **Pet Playground** *(max Lv.10)* — Amplifies companion abilities (`+25%/lvl`), adds tile seed bonuses, and adds a chance to start stages with a bonus power-up
-- **Hatchery Eggs** — Discover **Brown**, **Blue**, and **Golden** eggs on level clears (`40%` drop rate) and incubate them in real time to unlock seeds, pet upgrades, feathers, and new companions
+- **Seed Silo** *(max Lv.10)* — Gathers passive seeds while you're away (`12h` cap) and increases level completion loot (`+8%/lvl`)
+- **Training Nest** *(max Lv.6)* — Speeds up egg incubation (`-15%/lvl`, up to `-90%`), boosts clear XP (`+15%/lvl`), and slows timer drain
+- **Pet Playground** *(max Lv.10)* — Amplifies companion abilities (`+8%/lvl`) and adds a chance to start stages with a bonus power-up
+- **Hatchery Eggs** — Discover **Brown**, **Blue**, and **Golden** eggs on level clears and incubate them in real time to earn seeds, upgrade equipped pets (cap Lv.10), gain feathers, and unlock rare companions
 
 ### 🌿 Skill Tree (21 Skills across Core & Skin Paths)
 Earn **XP** to level up and earn **Feathers**:
-- **Scout Path** — *Quick Eyes* (`-50%` peek cost), *Wider Vision* (`+2` Reveal radius), *Hazard Sense* (faint pulse warning on adjacent mines)
+- **Scout Path** — *Quick Eyes* (`-50%` peek cost), *Wider Vision* (`+2` Reveal radius), *Hazard Sense* (truthful warning radar on 8-way nearby mines)
 - **Tank Path** — *Shield Master* (`2`-hit shields), *Tough Feathers* (`5%` mine survive chance), *Blast Resistance* (survive one mine per run at half timer cost)
-- **Merchant Path** — *Seed Finder* (`+10%` clear seeds), *Bargain Hunter* (`10%` shop discount), *Golden Touch* (`5%` Golden Seed spawn)
-- **Skin-Exclusive Trees** — Unlockable 3-tier passives for **Astro Cluck** (`Space`), **Shadow Ninja** (`Ninja`), **King Cluck** (`Royal`), and **Phantom Chick** (`Ghost`)
+- **Merchant Path** — *Seed Finder* (`+8%` clear & pickup seeds), *Bargain Hunter* (`10%` shop discount), *Golden Touch* (`5%` Golden Seed spawn)
+- **Skin-Exclusive Trees** — Unlockable 3-tier passives for **Astro Cluck** (`Space`, including interactive `WARP` teleport), **Shadow Ninja** (`Ninja`, including first-mine `Shadow Step` disarm & adjacent `Assassin's Eye`), **King Cluck** (`Royal`), and **Phantom Chick** (`Ghost`, truthful `Haunting` radar & `Possession` save)
 
 ### 🔁 Endless Mode & 5 Biomes
-- **5 Biomes**: *Green Meadows* (Safe), *Glacial Tundra* (Slippery ice slides), *Volcanic Forge* (Fire scorches), *Midnight Swamp* (Dense fog mist), and *Windswept Plains* (Wind gusts re-hide visited tiles)
-- **Endless Runner**: Auto-scrolling lane challenge rotating across *Classic*, *Lava* (move within 4s), *Glacier* (icy slides), *Swamp* (tappable misty tiles), and *Galaxy* (gravity shifts), with Safe Floors every 5th floor
+- **5 Campaign Biomes** *(rotate every few levels; tile styles in Shop are purely cosmetic)*: *Green Meadows* (Safe), *Windswept Plains* (Wind gusts), *Glacial Tundra* (Slippery ice slides), *Volcanic Forge* (Heat waves), and *Midnight Swamp* (Dense fog mist)
+- **Endless Runner**: Auto-scrolling Minesweeper tower with neighbor clue numbers, guaranteed forward safe pathing, keyboard/swipe controls, pause/save anytime, and rotating zones (*Classic*, *Lava*, *Glacier*, *Swamp*, and *Galaxy*) with Safe Floors every 5th floor
 
 ### 🛒 Shop, Daily Challenge, Feats & Champions
 - **Shop**: 5 Chicken Skins, 5 Carved Tile Styles, 6 Hop Trails, and 5 Pet Companions (*Yeller*, *Bluey*, *Shadow*, *Sparky*, *Bunn-Bunn*)
 - **Daily Challenge**: Deterministically seeded daily run with active mutators and locked companion loadout
-- **16 Chicken Feats**: Persistent milestones including Feather rewards on *Mine Master* & *Deep Digger*
+- **16 Chicken Feats (80★)**: 16 progressive 5-star milestones awarding Seeds and Feathers across Campaign, Daily, Endless, and Shop mastery
 - **Leaderboard**: Podium rankings plus local top-10 best runs across Campaign, Daily, and Endless modes
 
 ---

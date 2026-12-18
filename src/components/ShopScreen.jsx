@@ -510,7 +510,7 @@ export default function ShopScreen({ onBack }) {
             onClose={() => setShowHelp(false)}
             content={[
               { heading: 'Skins', text: 'Play Store chicken skins — Space, Ninja, Royal, and Ghost each unlock exclusive passive skills in the Skill Tree!' },
-              { heading: 'Tiles', text: 'Customizes the look and biome board feel of your minefield tiles.' },
+              { heading: 'Tiles', text: 'Customizes the look of your minefield tiles visually — Campaign biomes cycle on their own!' },
               { heading: 'Trails', text: 'Leaves animated sparkles, rainbows, blossoms, bubbles, or notes as you hop.' },
               { heading: 'Pets', text: 'Companions follow behind your chicken and give real gameplay bonuses. Upgrade them with Blue Eggs!' },
             ]}

@@ -15,12 +15,12 @@ export default function TutorialOverlay({ onComplete, onClose }) {
     },
     {
       title: 'Tap Adjacent & Read Numbers',
-      text: 'Tap or swipe onto adjacent stone tiles. Safe tiles show how many mines hide in the 8 surrounding tiles!',
+      text: 'Tap, swipe, or use Arrow / WASD keys onto adjacent stone tiles. Safe tiles show how many mines hide in the 8 surrounding tiles!',
       icon: <Sprite sheet="tiles" frame="meadow" size={80} />,
     },
     {
       title: 'Long-Press to Peek',
-      text: 'Unsure about a tile? Long-press any adjacent tile to peek (-1s)! Grab shields, slow-mo & magnets along the way.',
+      text: 'Unsure about a tile? Long-press any adjacent tile to peek (-2s, or -1s with Quick Eyes) without breaking combo!',
       icon: <Sprite sheet="items" frame="reveal" size={76} />,
     },
     {
