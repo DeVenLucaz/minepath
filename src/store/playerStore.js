@@ -90,7 +90,7 @@ export const playerStore = {
     while (xp >= this.getXPToNextLevel(level)) {
       xp -= this.getXPToNextLevel(level);
       level += 1;
-      feathersEarned += 1;
+      feathersEarned += level % 5 === 0 ? 2 : 1;
     }
 
     if (feathersEarned > 0) {

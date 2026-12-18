@@ -185,15 +185,68 @@
   min-width: 0;
 }
 
+.af-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
 .af-card-name {
   font-family: var(--font-header);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 900;
   color: var(--text-primary);
-  margin-bottom: 2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.af-stars-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 4px;
+}
+
+.af-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.af-star--claimed {
+  color: #FACC15;
+  filter: drop-shadow(0 0 4px rgba(250, 204, 21, 0.55));
+}
+
+.af-star--ready {
+  color: #FB923C;
+  animation: afStarPulse 1s ease-in-out infinite;
+}
+
+.af-star--locked {
+  color: rgba(148, 163, 184, 0.35);
+}
+
+.af-tier-pill {
+  font-family: var(--font-header);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+@keyframes afStarPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.22); }
 }
 
 .af-card-desc {

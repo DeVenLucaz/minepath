@@ -13,6 +13,7 @@ import TutorialOverlay from './components/TutorialOverlay';
 import RewardModal from './components/RewardModal';
 import { gameStore } from './store/gameStore';
 import { playerStore } from './store/playerStore';
+import { getNestXpMult } from './data/economy';
 import { audio } from './audio/engine';
 import './Styles/index.css';
 
@@ -147,26 +148,32 @@ export default function App() {
   // ── Level clear — update store ──
   const handleLevelComplete = useCallback(
     (data) => {
+      const buildings = gameStore.getBuildings();
+      const xpMult = getNestXpMult(buildings.nest || 0);
+
       if (isDaily) {
         const alreadyCompleted = gameStore.getDailyChallenge().completed;
         if (!alreadyCompleted) {
           gameStore.addSeeds(data.seeds);
           gameStore.setDailyPlayed(data.seeds, { completed: true });
           gameStore.addLeaderboardEntry({ level: data.level, seeds: data.seeds, mode: 'daily' });
-          playerStore.addXP(Math.floor(data.level * 20));
+          playerStore.addFeathers(1);
+          audio.featherEarned();
+          playerStore.addXP(Math.floor(Math.max(8, data.level) * 18 * xpMult));
         }
         setSeedsVersion((v) => v + 1);
         return;
       }
 
-      const buildings = gameStore.getBuildings();
-      const nestLvl = buildings.nest || 0;
-      const xpMult = 1 + nestLvl * 0.2;
+      if (data.isReplay) {
+        setSeedsVersion((v) => v + 1);
+        return;
+      }
 
       gameStore.addSeeds(data.seeds);
       gameStore.updateBestLevel(data.level);
 
-      const xpGained = Math.floor(data.level * 20 * xpMult);
+      const xpGained = Math.floor(data.level * 18 * xpMult);
       playerStore.addXP(xpGained);
       setSeedsVersion((v) => v + 1);
     },

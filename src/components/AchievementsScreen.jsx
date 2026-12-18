@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { gameStore } from '../store/gameStore';
 import { audio } from '../audio/engine';
-import { FEATS } from '../data/achievements';
+import { FEATS, formatFeatDesc, getFeatUnlockedTier } from '../data/achievements';
 import TopBar from './TopBar';
 import HelpModal from './HelpModal';
 import { Sprite } from './Sprite';
@@ -50,21 +50,22 @@ const FEAT_ICONS = {
   fearless: 'shield',
 };
 
-function FeatBadge({ feat, done, progress, target }) {
-  const pct = typeof target === 'number' ? Math.min(1, progress / target) : done ? 1 : 0;
+function FeatBadge({ feat, hasReadyClaim, maxed, progress, nextTarget }) {
+  const pct = nextTarget > 0 ? Math.min(1, progress / nextTarget) : 1;
   const mapping = FEAT_ICONS[feat.key] || FeatIcon;
+  const active = hasReadyClaim || maxed;
 
   return (
     <div
       className="af-badge"
       style={{
-        '--badge-color': done ? feat.color : '#64748B',
-        '--badge-glow': done ? `${feat.color}66` : 'transparent',
+        '--badge-color': active ? feat.color : '#64748B',
+        '--badge-glow': active ? `${feat.color}66` : 'transparent',
       }}
     >
       <div className="af-badge-ring" />
       <div className="af-badge-inner">
-        {done ? (
+        {active ? (
           typeof mapping === 'string' ? (
             <Sprite sheet="items" frame={mapping} size={26} />
           ) : (
@@ -74,7 +75,7 @@ function FeatBadge({ feat, done, progress, target }) {
           <LockIcon size={16} className="af-badge-lock text-secondary" />
         )}
       </div>
-      {!done && typeof target === 'number' && pct > 0 && (
+      {!maxed && pct > 0 && (
         <svg className="af-badge-arc" viewBox="0 0 44 44">
           <circle
             cx="22"
@@ -86,7 +87,7 @@ function FeatBadge({ feat, done, progress, target }) {
             strokeDasharray={`${pct * 113} 113`}
             strokeLinecap="round"
             transform="rotate(-90 22 22)"
-            opacity="0.8"
+            opacity="0.85"
           />
         </svg>
       )}
@@ -109,35 +110,29 @@ export default function AchievementsScreen({ onBack }) {
 
   const getProgress = (feat) => {
     const val = achievements[feat.key];
-    if (typeof feat.target === 'boolean') return val === true ? 1 : 0;
     return typeof val === 'number' ? val : 0;
   };
 
-  const isDone = (feat) => {
-    const prog = getProgress(feat);
-    if (typeof feat.target === 'boolean') return prog === 1;
-    return prog >= feat.target;
-  };
+  const getClaimedTier = (feat) => (achievements._tierClaimed && achievements._tierClaimed[feat.key]) || 0;
 
-  const isClaimed = (feat) => !!(achievements._claimed && achievements._claimed[feat.key]);
-
-  const { completed, claimedCount, total } = useMemo(() => {
-    let doneCount = 0;
-    let cCount = 0;
+  const { earnedStars, claimedStars, totalStars } = useMemo(() => {
+    let earned = 0;
+    let claimed = 0;
+    let total = 0;
     FEATS.forEach((f) => {
-      const val = achievements[f.key];
-      const prog = typeof f.target === 'boolean' ? (val === true ? 1 : 0) : typeof val === 'number' ? val : 0;
-      const done = typeof f.target === 'boolean' ? prog === 1 : prog >= f.target;
-      if (done) doneCount += 1;
-      if (achievements._claimed && achievements._claimed[f.key]) cCount += 1;
+      const val = typeof achievements[f.key] === 'number' ? achievements[f.key] : 0;
+      earned += getFeatUnlockedTier(f, val);
+      claimed += (achievements._tierClaimed && achievements._tierClaimed[f.key]) || 0;
+      total += f.tiers.length;
     });
-    return { completed: doneCount, claimedCount: cCount, total: FEATS.length };
+    return { earnedStars: earned, claimedStars: claimed, totalStars: total };
   }, [achievements]);
 
   const handleClaim = (feat) => {
-    const ok = gameStore.claimFeat(feat.key, feat.reward);
-    if (ok) {
+    const res = gameStore.claimFeatTier(feat.key);
+    if (res) {
       audio.powerupCollect();
+      if (res.feathers > 0) audio.featherEarned();
       setAchievements(gameStore.getAchievements());
       setSeeds(gameStore.getSeeds());
       setClaimAnim(feat.key);
@@ -145,11 +140,11 @@ export default function AchievementsScreen({ onBack }) {
       claimTimerRef.current = setTimeout(() => {
         claimTimerRef.current = null;
         setClaimAnim(null);
-      }, 1000);
+      }, 900);
     }
   };
 
-  const progressPct = Math.round((completed / total) * 100);
+  const progressPct = totalStars > 0 ? Math.round((earnedStars / totalStars) * 100) : 0;
 
   return (
     <div className="achievements-screen">
@@ -185,51 +180,95 @@ export default function AchievementsScreen({ onBack }) {
 
       <div className="af-summary">
         <div className="af-summary-top">
-          <span className="af-summary-label">Completed ({claimedCount} claimed)</span>
+          <span className="af-summary-label">Stars ({claimedStars} claimed)</span>
           <span className="af-summary-count">
-            <span className="af-summary-done">{completed}</span>
-            <span className="af-summary-sep">/{total}</span>
+            <span className="af-summary-done">{earnedStars}★</span>
+            <span className="af-summary-sep">/{totalStars}★</span>
           </span>
           <span className="af-summary-pct">{progressPct}%</span>
         </div>
         <div className="af-progress-track">
-          {Array.from({ length: total }, (_, i) => (
-            <div
-              key={i}
-              className="af-progress-seg"
-              style={{
-                background: i < completed ? 'var(--gold)' : 'rgba(255,255,255,0.1)',
-              }}
-            />
-          ))}
+          {FEATS.map((f) => {
+            const val = getProgress(f);
+            const cTier = getClaimedTier(f);
+            const uTier = getFeatUnlockedTier(f, val);
+            const fillPct = Math.round((uTier / f.tiers.length) * 100);
+            return (
+              <div
+                key={f.key}
+                className="af-progress-seg"
+                title={`${f.name}: ${uTier}/${f.tiers.length} stars (${cTier} claimed)`}
+                style={{
+                  background:
+                    fillPct >= 100
+                      ? 'var(--gold)'
+                      : fillPct > 0
+                      ? `linear-gradient(90deg, var(--gold) ${fillPct}%, rgba(255,255,255,0.12) ${fillPct}%)`
+                      : 'rgba(255,255,255,0.1)',
+                }}
+              />
+            );
+          })}
         </div>
       </div>
 
       <div className="af-list">
         {FEATS.map((feat) => {
-          const done = isDone(feat);
-          const claimed = isClaimed(feat);
           const progress = getProgress(feat);
+          const totalTiers = feat.tiers.length;
+          const unlockedTier = getFeatUnlockedTier(feat, progress);
+          const claimedTier = getClaimedTier(feat);
+          const maxed = claimedTier >= totalTiers;
+          const hasReadyClaim = claimedTier < unlockedTier && !maxed;
+
+          const activeTierIdx = Math.min(totalTiers - 1, claimedTier);
+          const activeTier = feat.tiers[activeTierIdx];
+          const pctFill = maxed ? 100 : Math.min(100, Math.round((progress / activeTier.target) * 100));
           const isAnim = claimAnim === feat.key;
-          const pctFill =
-            typeof feat.target === 'number'
-              ? Math.min(100, Math.round((progress / feat.target) * 100))
-              : done
-              ? 100
-              : 0;
 
           return (
             <div
               key={feat.key}
-              className={`af-card ${done ? 'af-card--done' : ''} ${claimed ? 'af-card--claimed' : ''} ${
+              className={`af-card ${hasReadyClaim ? 'af-card--done' : ''} ${maxed ? 'af-card--claimed' : ''} ${
                 isAnim ? 'af-card--pop' : ''
               }`}
             >
-              <FeatBadge feat={feat} done={done} progress={progress} target={feat.target} />
+              <FeatBadge
+                feat={feat}
+                hasReadyClaim={hasReadyClaim}
+                maxed={maxed}
+                progress={progress}
+                nextTarget={activeTier.target}
+              />
 
               <div className="af-card-info">
-                <div className="af-card-name">{feat.name}</div>
-                <div className="af-card-desc">{feat.desc}</div>
+                <div className="af-card-header">
+                  <div className="af-card-name">{feat.name}</div>
+                  <span className="af-tier-pill">
+                    {maxed ? '5/5 ★' : `Lv.${claimedTier}/${totalTiers}`}
+                  </span>
+                </div>
+
+                <div className="af-stars-row" aria-label={`${claimedTier} of ${totalTiers} stars claimed`}>
+                  {feat.tiers.map((_, idx) => {
+                    const isClaimedStar = idx < claimedTier;
+                    const isReadyStar = idx >= claimedTier && idx < unlockedTier;
+                    const cls = isClaimedStar
+                      ? 'af-star af-star--claimed'
+                      : isReadyStar
+                      ? 'af-star af-star--ready'
+                      : 'af-star af-star--locked';
+                    return (
+                      <span key={idx} className={cls}>
+                        <StarIcon size={12} />
+                      </span>
+                    );
+                  })}
+                </div>
+
+                <div className="af-card-desc">
+                  {formatFeatDesc(feat, activeTier.target)}
+                </div>
 
                 <div className="af-bar-wrap">
                   <div className="af-bar-track">
@@ -237,32 +276,30 @@ export default function AchievementsScreen({ onBack }) {
                       className="af-bar-fill"
                       style={{
                         width: `${pctFill}%`,
-                        background: done ? feat.color : '#64748B',
+                        background: hasReadyClaim || maxed ? feat.color : '#64748B',
                       }}
                     />
                   </div>
                   <span className="af-bar-label">
-                    {typeof feat.target === 'number'
-                      ? `${Math.min(progress, feat.target)}/${feat.target}`
-                      : done
-                      ? 'Complete!'
-                      : 'In progress'}
+                    {maxed
+                      ? 'Maxed!'
+                      : `${Math.min(progress, activeTier.target).toLocaleString()}/${activeTier.target.toLocaleString()}`}
                   </span>
                 </div>
               </div>
 
               <div className="af-card-action">
-                {claimed ? (
-                  <div className="af-stamp">DONE</div>
-                ) : done ? (
+                {maxed ? (
+                  <div className="af-stamp">5★ MAX</div>
+                ) : hasReadyClaim ? (
                   <button type="button" className="af-claim-btn" onClick={() => handleClaim(feat)}>
-                    <span>CLAIM</span>
+                    <span>CLAIM ★{claimedTier + 1}</span>
                     <span className="af-claim-reward flex items-center justify-center gap-1">
-                      +{feat.reward}
+                      +{activeTier.reward}
                       <Sprite sheet="items" frame="seed" size={13} />
-                      {feat.featherReward && (
+                      {activeTier.featherReward > 0 && (
                         <span className="flex items-center gap-0.5 ml-0.5">
-                          +{feat.featherReward}
+                          +{activeTier.featherReward}
                           <Sprite sheet="items" frame="feather" size={13} />
                         </span>
                       )}
@@ -282,12 +319,12 @@ export default function AchievementsScreen({ onBack }) {
       <AnimatePresence>
         {showHelp && (
           <HelpModal
-            title="Chicken Feats"
+            title="Chicken Feats (5★ Tiers)"
             onClose={() => setShowHelp(false)}
             content={[
-              { heading: 'Feats & Rewards', text: 'Complete gameplay milestones to earn Seeds — plus bonus Feathers on Mine Master (+2) and Deep Digger (+5)!' },
-              { heading: 'Claiming', text: 'Once a Feat shows CLAIM, tap it to add the Seeds and Feathers straight to your stash.' },
-              { heading: 'Tracking', text: 'Multi-step feats like Survivor, Road Runner, Combo King, and Fearless keep counting across all your runs.' },
+              { heading: '16 Feats × 5 Stars', text: 'Every Feat scales across 5 star tiers from early warmups up to long-term mastery goals (80 stars total!).' },
+              { heading: 'Growing Rewards', text: 'Higher stars pay bigger Seed stashes and bonus Feathers for your Skill Tree.' },
+              { heading: 'Automatic Sync', text: 'Your records, collection counts, and cumulative milestones keep tracking across Campaign, Daily, and Endless.' },
             ]}
           />
         )}

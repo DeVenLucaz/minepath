@@ -1,13 +1,13 @@
 export const SKILLS = [
-  // --- Path of the Scout ---
+  // --- Path of the Scout (7 feathers total) ---
   {
     id: 'fast_peek',
     path: 'scout',
     name: 'Quick Eyes',
     description: 'Reduces Peek time cost by 50%',
     rarity: 'basic',
-    cost: 2,
-    icon: '👁️'
+    cost: 1,
+    icon: '👁️',
   },
   {
     id: 'wider_vision',
@@ -15,8 +15,8 @@ export const SKILLS = [
     name: 'Wider Vision',
     description: 'Increases Reveal powerup range',
     rarity: 'rare',
-    cost: 4,
-    icon: '🔭'
+    cost: 2,
+    icon: '🔭',
   },
   {
     id: 'hazard_sense',
@@ -24,19 +24,19 @@ export const SKILLS = [
     name: 'Hazard Sense',
     description: '10% chance to reveal nearby mines when stepping on safe tiles',
     rarity: 'epic',
-    cost: 7,
-    icon: '⚠️'
+    cost: 4,
+    icon: '⚠️',
   },
 
-  // --- Path of the Tank ---
+  // --- Path of the Tank (7 feathers total) ---
   {
     id: 'shield_master',
     path: 'tank',
     name: 'Shield Master',
     description: 'Shields last 2 hits instead of 1',
     rarity: 'basic',
-    cost: 2,
-    icon: '🛡️'
+    cost: 1,
+    icon: '🛡️',
   },
   {
     id: 'tough_feathers',
@@ -44,28 +44,28 @@ export const SKILLS = [
     name: 'Tough Feathers',
     description: '5% chance to survive a mine hit without a shield',
     rarity: 'rare',
-    cost: 4,
-    icon: '🪶'
+    cost: 2,
+    icon: '🪶',
   },
   {
     id: 'blast_resistance',
     path: 'tank',
     name: 'Blast Resistance',
-    description: 'Mining a mine only consumes 50% of the remaining time instead of game over (once per run)',
+    description: 'Hitting a mine drains 50% remaining time instead of game over (once per run)',
     rarity: 'epic',
-    cost: 7,
-    icon: '💥'
+    cost: 4,
+    icon: '💥',
   },
 
-  // --- Path of the Merchant ---
+  // --- Path of the Merchant (8 feathers total) ---
   {
     id: 'seed_finder',
     path: 'merchant',
     name: 'Seed Finder',
-    description: 'Increases Seeds found in levels by 20%',
+    description: 'Increases level clear & pickup seeds by 8%',
     rarity: 'basic',
     cost: 2,
-    icon: '🔍'
+    icon: '🔍',
   },
   {
     id: 'shop_discount',
@@ -73,8 +73,8 @@ export const SKILLS = [
     name: 'Bargain Hunter',
     description: '10% discount on all shop items',
     rarity: 'rare',
-    cost: 4,
-    icon: '🏷️'
+    cost: 2,
+    icon: '🏷️',
   },
   {
     id: 'golden_touch',
@@ -82,12 +82,12 @@ export const SKILLS = [
     name: 'Golden Touch',
     description: 'Small chance to find a Golden Seed in normal levels',
     rarity: 'epic',
-    cost: 7,
-    icon: '✨'
+    cost: 4,
+    icon: '✨',
   },
 
-  // --- Path of the Skin ---
-  // Space Chicken
+  // --- Path of the Skin (Long-term goals: 70 feathers total) ---
+  // Space Chicken (15 feathers)
   {
     id: 'space_zero_gravity',
     path: 'skin',
@@ -95,8 +95,8 @@ export const SKILLS = [
     name: 'Zero Gravity',
     description: '15% chance mine does not trigger when stepped on',
     rarity: 'basic',
-    cost: 5,
-    icon: '🌌'
+    cost: 3,
+    icon: '🌌',
   },
   {
     id: 'space_orbit_scan',
@@ -105,8 +105,8 @@ export const SKILLS = [
     name: 'Orbit Scan',
     description: 'Adds +2 tile radius to the Reveal powerup',
     rarity: 'rare',
-    cost: 8,
-    icon: '🔭'
+    cost: 5,
+    icon: '🔭',
   },
   {
     id: 'space_warp_step',
@@ -115,10 +115,10 @@ export const SKILLS = [
     name: 'Warp Step',
     description: 'Once per run, teleport to any revealed tile',
     rarity: 'epic',
-    cost: 12,
-    icon: '⚡'
+    cost: 7,
+    icon: '⚡',
   },
-  // Ninja Chicken
+  // Ninja Chicken (19 feathers)
   {
     id: 'ninja_shadow_step',
     path: 'skin',
@@ -126,8 +126,8 @@ export const SKILLS = [
     name: 'Shadow Step',
     description: 'First step on any hidden tile is always safe',
     rarity: 'basic',
-    cost: 7,
-    icon: '🥷'
+    cost: 4,
+    icon: '🥷',
   },
   {
     id: 'ninja_smoke_bomb',
@@ -136,8 +136,8 @@ export const SKILLS = [
     name: 'Smoke Bomb',
     description: 'Long-press peek costs 0 seconds once every 3 peeks',
     rarity: 'rare',
-    cost: 11,
-    icon: '💨'
+    cost: 6,
+    icon: '💨',
   },
   {
     id: 'ninja_assassins_eye',
@@ -146,10 +146,10 @@ export const SKILLS = [
     name: "Assassin's Eye",
     description: 'Mines show a faint shadow before being stepped on',
     rarity: 'epic',
-    cost: 16,
-    icon: '👁️'
+    cost: 9,
+    icon: '👁️',
   },
-  // Royal Chicken
+  // Royal Chicken (15 feathers)
   {
     id: 'royal_decree',
     path: 'skin',
@@ -157,18 +157,18 @@ export const SKILLS = [
     name: 'Royal Decree',
     description: '+15% seeds earned every level',
     rarity: 'basic',
-    cost: 5,
-    icon: '👑'
+    cost: 3,
+    icon: '👑',
   },
   {
     id: 'royal_tax_collection',
     path: 'skin',
     skinId: 'royal',
     name: 'Tax Collection',
-    description: 'Every 5 levels earn a bonus seed cache',
+    description: 'Every 5 levels earn a scaled bonus seed cache',
     rarity: 'rare',
-    cost: 8,
-    icon: '💰'
+    cost: 5,
+    icon: '💰',
   },
   {
     id: 'royal_golden_crown',
@@ -177,10 +177,10 @@ export const SKILLS = [
     name: 'Golden Crown',
     description: 'Shop discount increases from 10% to 20%',
     rarity: 'epic',
-    cost: 12,
-    icon: '✨'
+    cost: 7,
+    icon: '✨',
   },
-  // Ghost Chicken
+  // Ghost Chicken (21 feathers)
   {
     id: 'ghost_phase_through',
     path: 'skin',
@@ -188,8 +188,8 @@ export const SKILLS = [
     name: 'Phase Through',
     description: '20% chance to pass through a mine safely',
     rarity: 'basic',
-    cost: 10,
-    icon: '👻'
+    cost: 4,
+    icon: '👻',
   },
   {
     id: 'ghost_haunting',
@@ -198,8 +198,8 @@ export const SKILLS = [
     name: 'Haunting',
     description: 'Mines within 1 tile get revealed automatically',
     rarity: 'rare',
-    cost: 15,
-    icon: '🔮'
+    cost: 7,
+    icon: '🔮',
   },
   {
     id: 'ghost_possession',
@@ -208,7 +208,7 @@ export const SKILLS = [
     name: 'Possession',
     description: 'Once per run, survive any death with 1 second of invincibility',
     rarity: 'epic',
-    cost: 22,
-    icon: '💀'
-  }
+    cost: 10,
+    icon: '💀',
+  },
 ];

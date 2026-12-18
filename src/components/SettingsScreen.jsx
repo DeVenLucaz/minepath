@@ -41,6 +41,27 @@ function SettingRow({ icon: Icon, label, value, onChange }) {
   );
 }
 
+function SettingVolumeRow({ label, value, enabled, onChange }) {
+  const pct = Math.round((value ?? 0.7) * 100);
+  return (
+    <div className={`st-row st-row--slider ${!enabled ? 'opacity-50' : ''}`}>
+      <span className="st-slider-label">{label}</span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={pct}
+        disabled={!enabled}
+        aria-label={label}
+        className="st-range"
+        onChange={(e) => onChange(Number(e.target.value) / 100)}
+      />
+      <span className="st-slider-val">{pct}%</span>
+    </div>
+  );
+}
+
 const STARS = Array.from({ length: 18 }, (_, i) => ({
   id: i,
   left: `${(i * 51.3 + 5) % 100}%`,
@@ -88,7 +109,18 @@ export default function SettingsScreen({ onBack }) {
   const toggleSFX = () => {
     const next = !settings.sfx;
     update('sfx', next);
+    audio.refreshSettings();
     if (next) audio.safeTap();
+  };
+
+  const handleBgmVolume = (val) => {
+    update('bgmVolume', val);
+    audio.setBgmVolume(val);
+  };
+
+  const handleSfxVolume = (val) => {
+    update('sfxVolume', val);
+    audio.setSfxVolume(val);
   };
 
   const toggleVibration = () => {
@@ -164,7 +196,19 @@ export default function SettingsScreen({ onBack }) {
 
         <div className="st-section">
           <SettingRow icon={MusicIcon} label="MUSIC" value={!!settings.bgm} onChange={toggleBGM} />
+          <SettingVolumeRow
+            label="Music Vol"
+            value={settings.bgmVolume ?? 0.65}
+            enabled={!!settings.bgm}
+            onChange={handleBgmVolume}
+          />
           <SettingRow icon={SfxIcon} label="SOUND EFFECTS" value={!!settings.sfx} onChange={toggleSFX} />
+          <SettingVolumeRow
+            label="SFX Vol"
+            value={settings.sfxVolume ?? 0.85}
+            enabled={!!settings.sfx}
+            onChange={handleSfxVolume}
+          />
           <SettingRow icon={BellIcon} label="EGG & SILO ALERTS" value={!!settings.notifications} onChange={toggleNotifs} />
           <SettingRow icon={VibeIcon} label="VIBRATION" value={!!settings.vibration} onChange={toggleVibration} />
         </div>

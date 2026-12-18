@@ -7,6 +7,8 @@ const STORAGE_KEYS = {
 const DEFAULT_SETTINGS = {
   bgm: true,
   sfx: true,
+  bgmVolume: 0.65,
+  sfxVolume: 0.85,
   vibration: true,
   notifications: true,
 };

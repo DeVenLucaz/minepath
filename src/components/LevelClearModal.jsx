@@ -32,6 +32,9 @@ export default function LevelClearModal({
   onNext,
   onHome,
   isDaily = false,
+  isReplay = false,
+  feathersEarned = 0,
+  eggDustSeeds = 0,
   skinId = 'classic',
   eggFound = null,
   tileSeedsCollected = 0,
@@ -85,7 +88,9 @@ export default function LevelClearModal({
         animate={{ scale: 1, opacity: 1, y: 0 }}
         transition={{ type: 'spring', bounce: 0.45, duration: 0.55 }}
       >
-        <div className="lc-title">{isDaily ? 'DAILY CLEAR!' : 'LEVEL CLEAR!'}</div>
+        <div className="lc-title">
+          {isDaily ? 'DAILY CLEAR!' : isReplay ? 'PRACTICE CLEAR' : 'LEVEL CLEAR!'}
+        </div>
 
         <div className="lc-art-panel">
           <div className="lc-art-bg" />
@@ -152,6 +157,25 @@ export default function LevelClearModal({
                 <Sprite sheet="items" frame="seed" size={20} />
               </span>
             </div>
+            {feathersEarned > 0 && (
+              <div className="flex justify-between items-center text-sm text-sky-300 font-black">
+                <span className="flex items-center gap-1.5">
+                  <Sprite sheet="items" frame="feather" size={15} /> Milestone Bonus
+                </span>
+                <span>+{feathersEarned} Feather{feathersEarned > 1 ? 's' : ''}</span>
+              </div>
+            )}
+            {eggDustSeeds > 0 && (
+              <div className="flex justify-between items-center text-xs text-amber-300 font-bold">
+                <span>Hatchery Full (6/6) — Egg Dust</span>
+                <span>+{eggDustSeeds} 🌱</span>
+              </div>
+            )}
+            {isReplay && (
+              <div className="text-[11px] text-secondary font-bold text-center mt-1">
+                Practice Replay — advance to Next Level to earn rewards
+              </div>
+            )}
           </div>
         </div>
 

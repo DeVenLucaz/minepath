@@ -4,6 +4,13 @@ import { gameStore } from '../store/gameStore';
 import { playerStore } from '../store/playerStore';
 import { audio } from '../audio/engine';
 import { TILE_STYLES } from '../data/skins';
+import { PETS } from '../data/pets';
+import {
+  getEndlessTileSeedAmount,
+  getEndlessFloorBonus,
+  getNestXpMult,
+  getPetAbilityPower,
+} from '../data/economy';
 import ChickenSVG from './ChickenSVG';
 import TopBar from './TopBar';
 import HelpModal from './HelpModal';
@@ -154,12 +161,14 @@ export default function EndlessTileScreen({ onBack }) {
     setIsGameOver(true);
     audio.gameOver();
     gameStore.updateBestEndless(s.floor);
+    gameStore.recordAchievementMax('seedSnatcher', s.runSeeds);
     gameStore.addLeaderboardEntry({
       level: s.floor,
       seeds: s.runSeeds,
       mode: 'endless',
     });
-    playerStore.addXP(s.floor * 8);
+    const nestLvl = gameStore.getBuildings().nest || 0;
+    playerStore.addXP(Math.floor(s.floor * 12 * getNestXpMult(nestLvl)));
   }, []);
 
   const syncView = useCallback(() => {
@@ -196,14 +205,18 @@ export default function EndlessTileScreen({ onBack }) {
       audio.safeTap();
       s.chicken = { r: nr, c: nc };
       s.lavaElapsed = 0;
+      gameStore.incrementAchievement('roadRunner', 1);
 
       const collectEndlessSeed = (tile) => {
         if (!tile?.hasSeed) return;
         tile.hasSeed = false;
-        s.runSeeds += 1;
-        gameStore.addSeeds(1);
-        if (s.runSeeds >= 100) gameStore.updateAchievement('seedSnatcher', true);
-        if (s.runSeeds >= 500) gameStore.updateAchievement('bigHarvest', true);
+        let amt = getEndlessTileSeedAmount(s.floor);
+        if (playerStore.getSkills().includes('seed_finder') && Math.random() < 0.08) {
+          amt += 1;
+        }
+        s.runSeeds += amt;
+        gameStore.addSeeds(amt);
+        gameStore.recordAchievementMax('seedSnatcher', s.runSeeds);
         audio.seedCollect();
       };
 
@@ -252,10 +265,37 @@ export default function EndlessTileScreen({ onBack }) {
 
         s.rowCount += 1;
         if (s.rowCount % ROWS_PER_FLOOR === 0) {
+          const clearedFloor = s.floor;
           s.floor += 1;
+          gameStore.updateBestEndless(s.floor);
+
+          const buildings = gameStore.getBuildings();
+          const equippedPetId = gameStore.getEquippedPet();
+          const pet = PETS.find((p) => p.id === equippedPetId) || null;
+          const petLvl = pet ? gameStore.getPetLevel(pet.id) : 1;
+          const abilityPower = getPetAbilityPower(buildings.playground || 0, petLvl);
+          const hasSeedFinder = playerStore.getSkills().includes('seed_finder');
+          const { seeds: floorSeeds, feathers: floorFeathers } = getEndlessFloorBonus(clearedFloor, {
+            siloLevel: buildings.silo || 0,
+            hasSeedFinder,
+            pet,
+            abilityPower,
+          });
+          s.runSeeds += floorSeeds;
+          gameStore.addSeeds(floorSeeds);
+          gameStore.recordAchievementMax('seedSnatcher', s.runSeeds);
+          if (floorFeathers > 0) {
+            playerStore.addFeathers(floorFeathers);
+            audio.featherEarned();
+            flashHazard(`FLOOR ${clearedFloor} CLEAR! +${floorSeeds} 🌱 +${floorFeathers} 🪶`);
+          }
+
           if (s.floor % 5 === 0) {
             s.theme = THEMES.CLASSIC;
             audio.safeFloor();
+            if (floorFeathers === 0) {
+              flashHazard(`SAFE FLOOR ${s.floor}! +${floorSeeds} 🌱`);
+            }
           } else if ((s.floor - 1) % 5 === 0) {
             s.theme = SPECIAL_THEMES[Math.floor(Math.random() * SPECIAL_THEMES.length)];
             flashHazard(`${s.theme.name.toUpperCase()} ZONE!`);

@@ -216,7 +216,7 @@ export default function SkillTreeScreen({ onBack }) {
       </div>
 
       <div className="text-center text-[11px] text-secondary px-5 mt-2 mb-3 leading-relaxed font-semibold">
-        Earn Feathers from Level Ups (+1), Hatchery Eggs, & Milestone Feats · Swipe paths →
+        Earn Feathers from Level Ups, Lv.5/10 Milestones, Daily Wins, Endless, Eggs & 5★ Feats · Swipe →
       </div>
 
       <div className="st-path-container">
@@ -268,7 +268,7 @@ export default function SkillTreeScreen({ onBack }) {
               { heading: 'Core Paths', text: 'Scout (vision & peeks), Tank (surviving hits), and Merchant (more seeds & discounts).' },
               { heading: 'Tier Progression', text: 'Unlock Tier 1 before Tier 2, and Tier 2 before Tier 3 in any branch.' },
               { heading: 'Skin Skills', text: 'Exclusive skills require owning that skin AND having it equipped during gameplay or Shopping.' },
-              { heading: 'Feathers', text: 'Earned by leveling up (+1), hatching Brown/Blue eggs, and claiming Mine Master (+2) & Deep Digger (+5) Feats.' },
+              { heading: 'Feathers', text: 'Earned from Player Level Ups (+1, +2 every 5), Campaign Lv.5 milestones, Daily Wins, Endless Floor 10s, Hatchery Eggs, and 5★ Feats.' },
             ]}
           />
         )}

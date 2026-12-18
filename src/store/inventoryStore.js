@@ -1,4 +1,5 @@
 // Inventory Store - Handles skins, tiles, trails, and pets
+import { PET_LEVEL_CAP } from '../data/economy';
 
 const STORAGE_KEYS = {
   UNLOCKED_SKINS: 'minepath_unlocked_skins',
@@ -88,13 +89,39 @@ export const inventoryStore = {
   },
   getPetLevels() {
     const levels = safeGet(STORAGE_KEYS.PET_LEVELS, {});
-    return levels && typeof levels === 'object' ? levels : {};
+    if (!levels || typeof levels !== 'object') return {};
+    const clamped = {};
+    Object.keys(levels).forEach((k) => {
+      const n = Number(levels[k]);
+      clamped[k] = Number.isFinite(n) ? Math.min(PET_LEVEL_CAP, Math.max(1, Math.floor(n))) : 1;
+    });
+    return clamped;
   },
-  upgradePet(id) {
+  getPetLevel(id) {
+    if (!id) return 1;
     const levels = this.getPetLevels();
-    levels[id] = (Number(levels[id]) || 1) + 1;
+    return levels[id] || 1;
+  },
+  upgradePet(id, steps = 1) {
+    const levels = this.getPetLevels();
+    const cur = levels[id] || 1;
+    const next = Math.min(PET_LEVEL_CAP, cur + Math.max(1, Math.floor(steps)));
+    levels[id] = next;
     safeSet(STORAGE_KEYS.PET_LEVELS, levels);
-    return levels[id];
+    return next;
+  },
+  clampAllPetLevels() {
+    const raw = safeGet(STORAGE_KEYS.PET_LEVELS, null);
+    if (!raw || typeof raw !== 'object') return;
+    let changed = false;
+    const next = {};
+    Object.keys(raw).forEach((k) => {
+      const orig = Number(raw[k]);
+      const clean = Number.isFinite(orig) ? Math.min(PET_LEVEL_CAP, Math.max(1, Math.floor(orig))) : 1;
+      if (clean !== raw[k]) changed = true;
+      next[k] = clean;
+    });
+    if (changed) safeSet(STORAGE_KEYS.PET_LEVELS, next);
   },
   unlockPet(id) {
     const unlocked = this.getUnlockedPets();

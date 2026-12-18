@@ -1,4 +1,5 @@
 // Hub Store - Handles Sanctuary buildings and Hatchery
+import { HATCHERY_CAP, SILO_OFFLINE_CAP_HOURS, getSiloHourlyRate } from '../data/economy';
 
 const STORAGE_KEYS = {
   BUILDINGS: 'minepath_hub_buildings',
@@ -67,8 +68,8 @@ export const hubStore = {
       return 0;
     }
 
-    const hours = Math.min(24, (now - last) / (1000 * 60 * 60));
-    const amount = Math.floor(hours * siloLvl * 10);
+    const hours = Math.min(SILO_OFFLINE_CAP_HOURS, (now - last) / (1000 * 60 * 60));
+    const amount = Math.floor(hours * getSiloHourlyRate(siloLvl));
 
     if (amount > 0) {
       safeSet(STORAGE_KEYS.LAST_COLLECT, now);
@@ -81,8 +82,14 @@ export const hubStore = {
     const list = safeGet(STORAGE_KEYS.HATCHERY_EGGS, []);
     return Array.isArray(list) ? list : [];
   },
+  isHatcheryFull() {
+    return this.getEggs().length >= HATCHERY_CAP;
+  },
   addEgg(eggType) {
     const eggs = this.getEggs();
+    if (eggs.length >= HATCHERY_CAP) {
+      return { added: false, full: true, eggType };
+    }
     const buildings = this.getBuildings();
     const nestLvl = buildings.nest || 0;
 
@@ -97,6 +104,7 @@ export const hubStore = {
 
     eggs.push({ eggType, hatchTime, status: 'incubating' });
     safeSet(STORAGE_KEYS.HATCHERY_EGGS, eggs);
+    return { added: true, full: false, eggType };
   },
   updateEggStatus(index, status) {
     const eggs = this.getEggs();

@@ -5,6 +5,15 @@ import { playerStore } from '../store/playerStore';
 import { BUILDING_CAPS } from '../store/hubStore';
 import { audio } from '../audio/engine';
 import { PETS } from '../data/pets';
+import {
+  PET_LEVEL_CAP,
+  HATCHERY_CAP,
+  getHubUpgradeCost,
+  getSiloHourlyRate,
+  getSiloLootBonusPct,
+  getNestXpMult,
+  getPetAbilityPower,
+} from '../data/economy';
 import TopBar from './TopBar';
 import HelpModal from './HelpModal';
 import RewardModal from './RewardModal';
@@ -26,82 +35,130 @@ function syncStoredEggs(now) {
   return next;
 }
 
-function rollEggReward(eggType, abilityPower) {
+function rollEggReward(eggType, playgroundLvl) {
+  const bestLvl = gameStore.getBestLevel();
+  const pgMult = 1 + (playgroundLvl || 0) * 0.08;
+
   if (eggType === 'golden_egg') {
     const unlocked = gameStore.getUnlockedPets();
     const available = PETS.filter((p) => !unlocked.includes(p.id));
+    const petLevels = gameStore.getPetLevels();
     const roll = Math.random();
     let targetRarity = 'common';
-    if (roll < 0.1) targetRarity = 'epic';
-    else if (roll < 0.3) targetRarity = 'rare';
+    if (roll < 0.15) targetRarity = 'epic';
+    else if (roll < 0.45) targetRarity = 'rare';
 
-    let pool = available.filter((p) => p.rarity === targetRarity);
-    if (pool.length === 0) pool = available;
+    const rarityPool = available.filter((p) => p.rarity === targetRarity);
+    // Keep Epic pets special when only rare/epic pets remain: allow 35% wildcard unlock, else rich upgrade+feather jackpot
+    let chosenPool = rarityPool;
+    if (chosenPool.length === 0 && available.length > 0 && Math.random() < 0.35) {
+      chosenPool = available;
+    }
 
-    if (pool.length > 0) {
-      const reward = pool[Math.floor(Math.random() * pool.length)];
+    if (chosenPool.length > 0) {
+      const reward = chosenPool[Math.floor(Math.random() * chosenPool.length)];
       gameStore.unlockPet(reward.id, { fromShop: false });
+      playerStore.addFeathers(2);
       return {
         kind: 'pet',
         petId: reward.id,
         title: 'NEW PET UNLOCKED!',
-        msg: `Hatched a ${reward.rarity} companion: ${reward.name}! Check the Shop Pets tab to equip.`,
-        feathers: 0,
+        msg: `Hatched a ${reward.rarity} companion: ${reward.name}! +2 Feathers! Check Shop Pets to equip.`,
+        feathers: 2,
       };
     }
 
-    const seedsReward = Math.floor(1000 * abilityPower);
+    // Meaningful late-game Golden Egg: upgrade equipped (or lowest unmaxed) pet by +2 levels (cap 10) + seeds + feathers
+    const equippedId = gameStore.getEquippedPet();
+    const upgradeCandidates = unlocked.filter((id) => (petLevels[id] || 1) < PET_LEVEL_CAP);
+    let targetPetId = null;
+    if (equippedId && upgradeCandidates.includes(equippedId)) {
+      targetPetId = equippedId;
+    } else if (upgradeCandidates.length > 0) {
+      targetPetId = [...upgradeCandidates].sort((a, b) => (petLevels[a] || 1) - (petLevels[b] || 1))[0];
+    }
+
+    if (targetPetId) {
+      const petObj = PETS.find((p) => p.id === targetPetId);
+      const newLvl = gameStore.upgradePet(targetPetId, 2);
+      const bonusSeeds = Math.round((180 + bestLvl * 18) * pgMult);
+      gameStore.addSeeds(bonusSeeds);
+      playerStore.addFeathers(2);
+      return {
+        kind: 'pet',
+        petId: targetPetId,
+        title: 'GOLDEN BOOST!',
+        msg: `${petObj ? petObj.name : targetPetId} surged to Lv.${newLvl}! +${bonusSeeds} Seeds & +2 Feathers!`,
+        feathers: 2,
+      };
+    }
+
+    const seedsReward = Math.round((400 + bestLvl * 30) * pgMult);
     gameStore.addSeeds(seedsReward);
+    playerStore.addFeathers(3);
     return {
       kind: 'golden_seed',
-      title: 'EGG HATCHED!',
-      msg: `All pets owned! You gained ${seedsReward} Seeds instead.`,
-      feathers: 0,
+      title: 'GOLDEN JACKPOT!',
+      msg: `All pets maxed! Found ${seedsReward} Golden Seeds & +3 Feathers!`,
+      feathers: 3,
     };
   }
 
   if (eggType === 'blue_egg') {
     const unlocked = gameStore.getUnlockedPets();
+    const petLevels = gameStore.getPetLevels();
+    const equippedId = gameStore.getEquippedPet();
+    const unmaxed = unlocked.filter((id) => (petLevels[id] || 1) < PET_LEVEL_CAP);
+
+    let target = null;
+    if (equippedId && unmaxed.includes(equippedId)) {
+      target = equippedId;
+    } else if (unmaxed.length > 0) {
+      target = [...unmaxed].sort((a, b) => (petLevels[a] || 1) - (petLevels[b] || 1))[0];
+    }
+
     let outcome;
-    if (unlocked.length > 0) {
-      const target = unlocked[Math.floor(Math.random() * unlocked.length)];
+    if (target) {
       const petObj = PETS.find((p) => p.id === target);
-      const newLvl = gameStore.upgradePet(target);
+      const newLvl = gameStore.upgradePet(target, 1);
       outcome = {
         kind: 'pet',
         petId: target,
-        title: 'PET UPGRADED!',
-        msg: `Upgraded ${petObj ? petObj.name : target} to Level ${newLvl}!`,
+        title: newLvl >= PET_LEVEL_CAP ? 'PET MAXED!' : 'PET UPGRADED!',
+        msg: `Upgraded ${petObj ? petObj.name : target} to Level ${newLvl}/${PET_LEVEL_CAP}!`,
         feathers: 0,
       };
+      if (Math.random() < 0.6) {
+        const fAmt = Math.random() < 0.35 ? 2 : 1;
+        playerStore.addFeathers(fAmt);
+        outcome.feathers = fAmt;
+        outcome.msg += ` +${fAmt} Feather${fAmt > 1 ? 's' : ''}!`;
+      }
     } else {
-      const seedsReward = Math.floor(300 * abilityPower);
+      const seedsReward = Math.round((150 + bestLvl * 16) * pgMult);
       gameStore.addSeeds(seedsReward);
+      playerStore.addFeathers(2);
       outcome = {
         kind: 'seed',
-        title: 'EGG HATCHED!',
-        msg: `No pets yet — gained ${seedsReward} Seeds!`,
-        feathers: 0,
+        title: unlocked.length > 0 ? 'BLUE EGG TREASURE!' : 'EGG HATCHED!',
+        msg:
+          unlocked.length > 0
+            ? `All owned pets are Lv.${PET_LEVEL_CAP}! Gained ${seedsReward} Seeds & +2 Feathers!`
+            : `No pets yet — gained ${seedsReward} Seeds & +2 Feathers!`,
+        feathers: 2,
       };
-    }
-
-    if (Math.random() < 0.4) {
-      const fAmt = Math.floor(Math.random() * 3) + 2;
-      playerStore.addFeathers(fAmt);
-      outcome.feathers = fAmt;
-      outcome.msg += ` +${fAmt} Bonus Feathers!`;
     }
     return outcome;
   }
 
-  const seedsReward = Math.floor((100 + Math.random() * 200) * abilityPower);
+  const seedsReward = Math.round((70 + Math.random() * 65 + bestLvl * 9) * pgMult);
   gameStore.addSeeds(seedsReward);
   let bonusF = 0;
   let msg = `Found ${seedsReward} Seeds inside!`;
-  if (Math.random() < 0.2) {
-    bonusF = Math.floor(Math.random() * 2) + 1;
+  if (Math.random() < 0.25) {
+    bonusF = 1;
     playerStore.addFeathers(bonusF);
-    msg += ` +${bonusF} Bonus Feather(s)!`;
+    msg += ` +${bonusF} Bonus Feather!`;
   }
   return {
     kind: 'seed',
@@ -152,7 +209,7 @@ export default function HubUpgradesScreen({ onBack }) {
     const curLvl = buildings[id] || 0;
     const cap = BUILDING_CAPS[id] || 10;
     if (curLvl >= cap) return;
-    const cost = (curLvl + 1) * 500;
+    const cost = getHubUpgradeCost(curLvl);
     if (gameStore.spendSeeds(cost)) {
       const newLvl = gameStore.upgradeBuilding(id);
       setBuildings((prev) => ({ ...prev, [id]: newLvl }));
@@ -167,8 +224,7 @@ export default function HubUpgradesScreen({ onBack }) {
 
     const currentBuildings = gameStore.getBuildings();
     const playgroundLvl = currentBuildings.playground || 0;
-    const abilityPower = 1 + playgroundLvl * 0.25;
-    const rolled = rollEggReward(egg.eggType, abilityPower);
+    const rolled = rollEggReward(egg.eggType, playgroundLvl);
     if (rolled.feathers > 0) audio.featherEarned();
 
     let rewardEmoji = <GiftIcon size={64} className="text-gold mx-auto" />;
@@ -219,17 +275,17 @@ export default function HubUpgradesScreen({ onBack }) {
       case 'silo':
         return {
           name: 'Seed Silo',
-          desc: 'Gathers offline seeds & boosts level rewards (+10%/lvl).',
+          desc: 'Gathers offline seeds (up to 12h) & boosts level rewards (+8%/lvl).',
         };
       case 'nest':
         return {
           name: 'Training Nest',
-          desc: 'Speeds up egg hatching (-15%/lvl, max -90%), boosts clear XP (+20%/lvl) & slows timer.',
+          desc: 'Speeds up egg hatching (-15%/lvl, max -90%), boosts clear XP (+15%/lvl) & slows timer.',
         };
       case 'playground':
         return {
           name: 'Pet Playground',
-          desc: 'Boosts pet power (+25%/lvl), tile seeds & bonus start powerup chance.',
+          desc: 'Boosts pet power (+8%/lvl), egg loot & bonus start powerup chance.',
         };
       default:
         return { name: id, desc: '' };
@@ -239,11 +295,11 @@ export default function HubUpgradesScreen({ onBack }) {
   const getBuildingStat = (id, lvl) => {
     switch (id) {
       case 'silo':
-        return `+${lvl * 10} seeds/hr · +${lvl * 10}% loot`;
+        return `+${getSiloHourlyRate(lvl)} seeds/hr · +${Math.round(getSiloLootBonusPct(lvl) * 100)}% loot`;
       case 'nest':
-        return `-${Math.min(90, lvl * 15)}% hatch · +${lvl * 20}% XP`;
+        return `-${Math.min(90, lvl * 15)}% hatch · +${Math.round((getNestXpMult(lvl) - 1) * 100)}% XP`;
       case 'playground':
-        return `+${lvl * 25}% pet power`;
+        return `${Math.round(getPetAbilityPower(lvl, 1) * 100)}% pet power`;
       default:
         return '';
     }
@@ -289,7 +345,7 @@ export default function HubUpgradesScreen({ onBack }) {
             const cap = BUILDING_CAPS[id] || 10;
             const isMax = lvl >= cap;
             const info = getBuildingInfo(id);
-            const cost = (lvl + 1) * 500;
+            const cost = getHubUpgradeCost(lvl);
             return (
               <div key={id} className="building-card">
                 <div className="building-icon">
@@ -322,7 +378,9 @@ export default function HubUpgradesScreen({ onBack }) {
           })}
         </div>
 
-        <div className="sanctuary-section-title">Hatchery & Eggs</div>
+        <div className="sanctuary-section-title">
+          Hatchery & Eggs ({eggs.length}/{HATCHERY_CAP})
+        </div>
         <div className="hatchery-container">
           <div className="hatchery-list">
             {eggs.length > 0 ? (
@@ -376,10 +434,10 @@ export default function HubUpgradesScreen({ onBack }) {
             onClose={() => setShowHelp(false)}
             content={[
               { heading: 'Buildings', text: 'Upgrade your Silo for passive seeds & run loot, Training Nest for faster egg hatching & XP, and Playground to power up pets.' },
-              { heading: 'Brown Eggs', text: 'Common eggs (2h base). Hatch for seeds with a 20% chance of bonus Feathers.' },
-              { heading: 'Blue Eggs', text: 'Uncommon eggs (4h base) that upgrade an owned pet and have a 40% chance of Feathers.' },
-              { heading: 'Golden Eggs', text: 'Rare eggs (6h base) that hatch new companion pets!' },
-              { heading: 'Finding Eggs', text: 'Eggs drop with a 40% chance whenever you clear a campaign level.' },
+              { heading: 'Brown Eggs', text: 'Common eggs (2h base). Hatch for seeds with a 25% chance of +1 Feather.' },
+              { heading: 'Blue Eggs', text: `Uncommon eggs (4h base) that upgrade your equipped pet (up to Lv.${PET_LEVEL_CAP}) & grant bonus Feathers.` },
+              { heading: 'Golden Eggs', text: 'Rare eggs (6h base) that unlock companions, boost pets +2 levels when few remain, and drop Feathers!' },
+              { heading: 'Finding Eggs', text: `Eggs drop after Campaign clears (up to ${HATCHERY_CAP} incubating at once).` },
             ]}
           />
         )}

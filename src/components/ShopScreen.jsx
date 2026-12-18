@@ -4,6 +4,7 @@ import { gameStore } from '../store/gameStore';
 import { playerStore } from '../store/playerStore';
 import { CHICKEN_SKINS, TILE_STYLES, TRAIL_EFFECTS } from '../data/skins';
 import { PETS } from '../data/pets';
+import { PET_LEVEL_CAP, getPetAbilityPower } from '../data/economy';
 import { audio } from '../audio/engine';
 import TopBar from './TopBar';
 import ChickenSVG from './ChickenSVG';
@@ -335,9 +336,9 @@ export default function ShopScreen({ onBack }) {
             const equipped = equippedSkin === skin.id;
 
             let rarity = 'common';
-            if (skin.price >= 800) rarity = 'legendary';
-            else if (skin.price >= 500) rarity = 'epic';
-            else if (skin.price >= 300) rarity = 'rare';
+            if (skin.price >= 8000) rarity = 'legendary';
+            else if (skin.price >= 2800) rarity = 'epic';
+            else if (skin.price >= 1200) rarity = 'rare';
 
             return (
               <div key={skin.id} className={`sp-card ${equipped ? 'sp-card--equipped' : ''}`}>
@@ -451,15 +452,15 @@ export default function ShopScreen({ onBack }) {
           PETS.map((pet) => {
             const owned = unlockedPets.includes(pet.id);
             const equipped = equippedPet === pet.id;
-            const petLvl = gameStore.getPetLevels()[pet.id] || 1;
-            const pPower = (1 + playgroundLvl * 0.25) * (1 + (petLvl - 1) * 0.2);
+            const petLvl = Math.min(PET_LEVEL_CAP, gameStore.getPetLevels()[pet.id] || 1);
+            const pPower = getPetAbilityPower(playgroundLvl, petLvl);
 
             let bonusSummary = pet.bonusLabel;
             if (pet.bonus === 'seed_bonus') bonusSummary = `+${Math.round(pet.bonusVal * pPower * 100)}% seeds`;
             else if (pet.bonus === 'time_bonus') bonusSummary = `+${Math.round(pet.bonusVal * pPower)}s start time`;
             else if (pet.bonus === 'reveal_bonus') bonusSummary = `${Math.round(pet.bonusVal * pPower * 100)}% reveal chance`;
             else if (pet.bonus === 'safe_reveal') bonusSummary = `Reveals ${Math.floor(pet.bonusVal * pPower)} safe tile(s)`;
-            else if (pet.bonus === 'mine_skip') bonusSummary = `1 mine skip per ${Math.max(1, Math.round(pet.bonusVal / Math.max(1, pPower)))} lvls`;
+            else if (pet.bonus === 'mine_skip') bonusSummary = `1 mine skip per ${Math.max(2, Math.round(pet.bonusVal / Math.max(1, pPower)))} lvls`;
 
             return (
               <div key={pet.id} className={`sp-card ${equipped ? 'sp-card--equipped' : ''}`}>
@@ -474,7 +475,7 @@ export default function ShopScreen({ onBack }) {
                 <div className="sp-card-info">
                   <RarityBadge rarity={pet.rarity} />
                   <div className="sp-card-name">
-                    {pet.name} {owned && petLvl > 1 ? `Lv.${petLvl}` : ''}
+                    {pet.name} {owned ? `Lv.${petLvl}${petLvl >= PET_LEVEL_CAP ? ' MAX' : ''}` : ''}
                   </div>
                   <div className="sp-card-desc">{pet.description}</div>
                   <div className="flex items-center gap-1 text-[11px] font-bold text-accent-blue mt-1">

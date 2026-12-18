@@ -7,6 +7,12 @@ import { CHICKEN_SKINS, TILE_STYLES, TRAIL_EFFECTS } from '../data/skins';
 import { PETS } from '../data/pets';
 import { BIOMES } from '../data/biomes';
 import { MUTATORS } from '../data/mutators';
+import {
+  computeLevelClearReward,
+  getPetAbilityPower,
+  getPlaygroundStartPowerupChance,
+  getTileSeedValue,
+} from '../data/economy';
 import ChickenSVG from './ChickenSVG';
 import PetSVG from './PetSVG';
 import TopBar from './TopBar';
@@ -111,7 +117,7 @@ function getDifficultyConfig(level) {
   let obstacleFreq;
   if (level <= 5) {
     mineRate = 0.2;
-    timerSpeed = 0.8;
+    timerSpeed = 1.0;
     obstacleFreq = 0;
   } else if (level <= 10) {
     mineRate = 0.3;
@@ -119,20 +125,20 @@ function getDifficultyConfig(level) {
     obstacleFreq = 0.3;
   } else if (level <= 15) {
     mineRate = 0.4;
-    timerSpeed = 1.8;
+    timerSpeed = 1.4;
     obstacleFreq = 0.5;
   } else if (level <= 20) {
     mineRate = 0.5;
-    timerSpeed = 2.5;
+    timerSpeed = 1.6;
     obstacleFreq = 0.7;
   } else {
     mineRate = 0.6;
-    timerSpeed = 3.5;
+    timerSpeed = 1.85;
     obstacleFreq = 1.0;
   }
   const rows = Math.min(6 + Math.floor(level / 4), 10);
   const cols = Math.min(6 + Math.floor(level / 6), 9);
-  const timerMax = Math.max(20, 45 - level * 0.8);
+  const timerMax = Math.max(24, 29 - level * 0.25);
   return { mineRate, timerSpeed, rows, cols, timerMax, obstacleFreq };
 }
 
@@ -827,6 +833,9 @@ export default function GameplayScreen({
   const [petBonusSeeds, setPetBonusSeeds] = useState(0);
   const [skillBonusSeeds, setSkillBonusSeeds] = useState(0);
   const [multiplierBonusSeeds, setMultiplierBonusSeeds] = useState(0);
+  const [feathersEarned, setFeathersEarned] = useState(0);
+  const [eggDustSeeds, setEggDustSeeds] = useState(0);
+  const [isReplayClear, setIsReplayClear] = useState(false);
   const [floatingSeeds, setFloatingSeeds] = useState([]);
   const [showDailyIntro, setShowDailyIntro] = useState(isDaily);
 
@@ -854,7 +863,11 @@ export default function GameplayScreen({
   const tileSeedsCollectedRef = useRef(0);
   const runSeedsEarnedRef = useRef(0);
   const minesHitInRunRef = useRef(0);
+  const minesHitInLevelRef = useRef(0);
   const mineSkipChargesRef = useRef(0);
+  const clearedLevelsInRunRef = useRef(new Set());
+  const isReplayAttemptRef = useRef(false);
+  const comboAwardedInChainRef = useRef(false);
   const warpStepUsedRef = useRef(false);
   const possessionUsedRef = useRef(false);
   const shadowStepUsedRef = useRef(false);
@@ -990,6 +1003,9 @@ export default function GameplayScreen({
       chickenRef.current = { r, c };
       setChicken({ r, c });
       setVisitedTiles((prev) => [...prev, { r, c }]);
+      if (!isReplayAttemptRef.current) {
+        gameStore.incrementAchievement('roadRunner', 1);
+      }
       setChickenAnim('moving');
       if (chickenAnimTimerRef.current) clearTimeout(chickenAnimTimerRef.current);
       chickenAnimTimerRef.current = setTimeout(() => {
@@ -1029,8 +1045,9 @@ export default function GameplayScreen({
       setIsNewRecord(!isDaily && lvl > 1 && lvl - 1 > prevBest);
       setLevelSeeds(runTotal);
 
-      if (runTotal >= 100) gameStore.updateAchievement('seedSnatcher', true);
-      if (runTotal >= 500) gameStore.updateAchievement('bigHarvest', true);
+      if (!isReplayAttemptRef.current) {
+        gameStore.recordAchievementMax('seedSnatcher', runTotal);
+      }
 
       audio.gameOver();
 
@@ -1155,13 +1172,21 @@ export default function GameplayScreen({
 
   const awardTileSeed = useCallback(
     (tile, count = 1) => {
+      if (isReplayAttemptRef.current || (!isDaily && clearedLevelsInRunRef.current.has(levelRef.current))) {
+        return;
+      }
+
       const pet = PETS.find((p) => p.id === finalPet);
       const buildings = gameStore.getBuildings();
-      const playgroundBuff = 1 + (buildings.playground || 0) * 0.2;
-      let amt = count;
-      if (pet?.bonus === 'seed_bonus' && Math.random() < 0.2 * playgroundBuff) {
+      const petLvl = pet ? gameStore.getPetLevel(pet.id) : 1;
+      const abilityPower = getPetAbilityPower(buildings.playground || 0, petLvl);
+      let amt = getTileSeedValue(levelRef.current) * count;
+      if (pet?.bonus === 'seed_bonus' && Math.random() < Math.min(0.45, 0.1 * abilityPower)) {
         amt += 1;
         if (finalPet === 'chick_yellow') triggerPetAnim('pet-bonus-yeller', 400);
+      }
+      if (has('seed_finder') && Math.random() < 0.08) {
+        amt += 1;
       }
       if (isDaily && dailyConfig?.activeMutators.some((m) => m.id === 'wealthy')) {
         amt *= 2;
@@ -1170,8 +1195,7 @@ export default function GameplayScreen({
       tileSeedsCollectedRef.current += amt;
       setTileSeedsCollected(tileSeedsCollectedRef.current);
       const liveRunTotal = runSeedsEarnedRef.current + tileSeedsCollectedRef.current;
-      if (liveRunTotal >= 100) gameStore.updateAchievement('seedSnatcher', true);
-      if (liveRunTotal >= 500) gameStore.updateAchievement('bigHarvest', true);
+      gameStore.recordAchievementMax('seedSnatcher', liveRunTotal);
       setSeeds((s) => s + amt);
       audio.seedCollect();
 
@@ -1185,7 +1209,7 @@ export default function GameplayScreen({
         setFloatingSeeds((prev) => prev.filter((f) => f.id !== fid));
       }, 750);
     },
-    [dailyConfig, finalPet, isDaily, registerTimeout, triggerPetAnim]
+    [dailyConfig, finalPet, has, isDaily, registerTimeout, triggerPetAnim]
   );
 
   const handleMineHit = useCallback(
@@ -1208,6 +1232,7 @@ export default function GameplayScreen({
       };
 
       if (has('tough_feathers') && Math.random() < 0.05) {
+        minesHitInLevelRef.current += 1;
         audio.powerupCollect();
         neutralizeTile(tile);
         setChickenAnim('shield');
@@ -1216,6 +1241,7 @@ export default function GameplayScreen({
       }
 
       if (has('blast_resistance') && !blastResistanceUsedRef.current && cause === 'mine') {
+        minesHitInLevelRef.current += 1;
         blastResistanceUsedRef.current = true;
         timerVal.current = Math.max(2, timerVal.current * 0.5);
         setTimer(timerVal.current);
@@ -1225,6 +1251,7 @@ export default function GameplayScreen({
       }
 
       if (hasSkinSkill('ghost_possession', 'ghost') && !possessionUsedRef.current && cause === 'mine') {
+        minesHitInLevelRef.current += 1;
         possessionUsedRef.current = true;
         isInvincibleRef.current = true;
         audio.powerupCollect();
@@ -1238,6 +1265,7 @@ export default function GameplayScreen({
       }
 
       if (mineSkipChargesRef.current > 0 && cause === 'mine') {
+        minesHitInLevelRef.current += 1;
         mineSkipChargesRef.current -= 1;
         setMineSkipCharges(mineSkipChargesRef.current);
         if (finalPet === 'bunn_bunn') triggerPetAnim('pet-bonus-bunn', 400);
@@ -1249,8 +1277,10 @@ export default function GameplayScreen({
       }
 
       minesHitInRunRef.current += 1;
+      minesHitInLevelRef.current += 1;
       comboRef.current = 0;
       comboMultRef.current = 1;
+      comboAwardedInChainRef.current = false;
       setCombo(0);
       triggerGameOver('mine');
     },
@@ -1270,57 +1300,101 @@ export default function GameplayScreen({
     setVictoryWaves([Date.now(), Date.now() + 180, Date.now() + 360]);
 
     const lvl = levelRef.current;
-    const baseSeeds = lvl * 10;
     const timeLeft = Math.floor(timerVal.current);
-    const timeBonus = timeLeft * 2;
-    const baseRaw = baseSeeds + timeBonus;
+    const alreadyCleared = !isDaily && clearedLevelsInRunRef.current.has(lvl);
+    const isPracticeReplay = isReplayAttemptRef.current || alreadyCleared;
+
+    if (isPracticeReplay) {
+      setIsReplayClear(true);
+      setEggFound(null);
+      setFeathersEarned(0);
+      setEggDustSeeds(0);
+      setBaseLevelReward(0);
+      setPetBonusSeeds(0);
+      setSkillBonusSeeds(0);
+      setMultiplierBonusSeeds(0);
+      setLevelSeeds(0);
+      setLevelTimeLeft(timeLeft);
+
+      const completeTimer = setTimeout(() => {
+        phaseLockRef.current = 'levelcomplete';
+        gamePhaseRef.current = 'levelcomplete';
+        setGamePhase('levelcomplete');
+        propsRef.current.onLevelComplete({
+          level: lvl,
+          seeds: 0,
+          timeLeft,
+          tileSeedsCollected: 0,
+          baseLevelReward: 0,
+          petBonusSeeds: 0,
+          skillBonusSeeds: 0,
+          multiplierBonusSeeds: 0,
+          eggFound: null,
+          isReplay: true,
+          feathersEarned: 0,
+          eggDustSeeds: 0,
+        });
+        setSeeds(gameStore.getSeeds());
+      }, 550);
+      endPhaseTimersRef.current.push(completeTimer);
+      return;
+    }
+
+    if (!isDaily) {
+      clearedLevelsInRunRef.current.add(lvl);
+    }
 
     const pet = PETS.find((p) => p.id === finalPet);
     const buildings = gameStore.getBuildings();
     const siloLvl = buildings.silo || 0;
-    const siloMult = 1 + siloLvl * 0.1;
     const playgroundLvl = buildings.playground || 0;
-    const petLevels = gameStore.getPetLevels();
-    const petLevel = pet ? petLevels[pet.id] || 1 : 1;
-    const abilityPower = (1 + playgroundLvl * 0.25) * (1 + (petLevel - 1) * 0.2);
+    const petLevel = pet ? gameStore.getPetLevel(pet.id) : 1;
+    const abilityPower = getPetAbilityPower(playgroundLvl, petLevel);
 
-    const activeMult = (doubleScoreRef.current ? 2 : 1) * comboMultRef.current * siloMult;
-    const finalBase = Math.floor(baseRaw * activeMult);
-    const mBonus = finalBase - baseRaw;
+    const hasSeedFinder = has('seed_finder');
+    const hasRoyalDecree = hasSkinSkill('royal_decree', 'royal');
+    const hasRoyalTax = hasSkinSkill('royal_tax_collection', 'royal');
+    if (hasRoyalDecree) triggerSkinSkill('royal_decree', 600);
 
-    let pBonus = 0;
-    if (pet?.bonus === 'seed_bonus') {
-      pBonus = Math.floor(
-        baseRaw * (pet.bonusVal * abilityPower) * (doubleScoreRef.current ? 2 : 1) * comboMultRef.current
-      );
-    }
-
-    let sBonus = 0;
-    const totalBeforeSkills = finalBase + pBonus;
-    if (has('seed_finder')) {
-      sBonus += Math.floor(totalBeforeSkills * 0.2);
-    }
-    if (hasSkinSkill('royal_decree', 'royal')) {
-      sBonus += Math.floor((totalBeforeSkills + sBonus) * 0.15);
-      triggerSkinSkill('royal_decree', 600);
-    }
-    if (hasSkinSkill('royal_tax_collection', 'royal') && lvl % 5 === 0) {
-      sBonus += 50;
-    }
-    if (hasGoldenSeedRef.current) {
-      sBonus += (finalBase + pBonus + sBonus) * 2;
-    }
-
-    let perfectBonus = 0;
-    if (minesHitInRunRef.current === 0) {
-      perfectBonus = Math.floor((finalBase + pBonus + sBonus) * 0.25);
-    }
-
+    const rewardLvl = isDaily
+      ? Math.min(16, Math.max(6, Math.round((lvl + Math.max(6, gameStore.getBestLevel() + 2)) / 2)))
+      : lvl;
+    const hasBiomeHazard = !isDaily && Boolean(biome?.hazard && biome.hazard !== 'none');
     const collectedOnTiles = tileSeedsCollectedRef.current;
-    const totalEarned = finalBase + pBonus + sBonus + collectedOnTiles + perfectBonus;
+
+    const breakdown = computeLevelClearReward({
+      level: rewardLvl,
+      timeLeft,
+      siloLevel: siloLvl,
+      comboMult: comboMultRef.current,
+      doubleScore: doubleScoreRef.current,
+      pet,
+      abilityPower,
+      hasSeedFinder,
+      hasRoyalDecree,
+      hasRoyalTax,
+      hasGoldenSeed: hasGoldenSeedRef.current,
+      isPerfect: minesHitInLevelRef.current === 0,
+      hasBiomeHazard,
+      tileSeedsCollected: collectedOnTiles,
+    });
+
+    const mutatorCount = isDaily && dailyConfig?.activeMutators ? dailyConfig.activeMutators.length : 0;
+    const mutatorBonusSeeds = isDaily ? Math.floor(breakdown.baseRaw * mutatorCount * 0.2) : 0;
+
+    let bonusFeathers = 0;
+    if (!isDaily && lvl % 5 === 0) {
+      bonusFeathers = 1;
+      playerStore.addFeathers(1);
+      audio.featherEarned();
+    } else if (isDaily && !gameStore.getDailyChallenge().completed) {
+      bonusFeathers = 1;
+    }
 
     let foundEgg = null;
-    if (!isDaily && Math.random() < 0.4) {
+    let dustBonus = 0;
+    const eggDropChance = lvl <= 4 ? 0.25 : lvl <= 9 ? 0.32 : 0.4;
+    if (!isDaily && Math.random() < eggDropChance) {
       const roll = Math.random() * 100;
       let type = 'brown_egg';
       if (lvl <= 5) {
@@ -1336,33 +1410,45 @@ export default function GameplayScreen({
         if (roll < 18) type = 'golden_egg';
         else if (roll < 50) type = 'blue_egg';
       }
-      foundEgg = type;
-      gameStore.addEgg(type);
-      audio.powerupCollect();
+      const addRes = gameStore.addEgg(type);
+      if (addRes && addRes.full) {
+        dustBonus = 40;
+      } else {
+        foundEgg = type;
+        audio.powerupCollect();
+      }
     }
+
+    const totalEarned = breakdown.totalEarned + mutatorBonusSeeds + dustBonus;
+    const totalSkillBonus = breakdown.skillBonusSeeds + mutatorBonusSeeds + dustBonus;
+
+    setIsReplayClear(false);
+    setFeathersEarned(bonusFeathers);
+    setEggDustSeeds(dustBonus);
     setEggFound(foundEgg);
 
-    gameStore.setAchievement('firstSteps');
-    gameStore.incrementAchievement('survivor', 1);
-    gameStore.incrementAchievement('roadRunner', 1);
+    if (!isDaily) {
+      gameStore.recordAchievementMax('firstSteps', lvl);
+      gameStore.recordAchievementMax('earlyBird', lvl);
+      gameStore.incrementAchievement('survivor', 1);
+      if (minesHitInLevelRef.current === 0) {
+        gameStore.incrementAchievement('mineMaster', 1);
+      }
+    }
 
     const cumulativeRunSeeds = runSeedsEarnedRef.current + totalEarned;
-    if (cumulativeRunSeeds >= 100) gameStore.updateAchievement('seedSnatcher', true);
-    if (cumulativeRunSeeds >= 500) gameStore.updateAchievement('bigHarvest', true);
-    if (!isDaily) {
-      if (lvl >= 5) gameStore.setAchievement('earlyBird');
-      if (lvl >= 10) gameStore.setAchievement('mineMaster');
-      if (lvl >= 20) gameStore.setAchievement('deepDigger');
+    gameStore.recordAchievementMax('seedSnatcher', cumulativeRunSeeds);
+    if (elapsedPlayMsRef.current < 15000) {
+      gameStore.incrementAchievement('speedyClucker', 1);
     }
-    if (elapsedPlayMsRef.current < 15000) gameStore.setAchievement('speedyClucker');
 
     runSeedsEarnedRef.current += totalEarned;
     setRunSeedsEarned(runSeedsEarnedRef.current);
 
-    setBaseLevelReward(baseRaw);
-    setPetBonusSeeds(pBonus);
-    setSkillBonusSeeds(sBonus + perfectBonus);
-    setMultiplierBonusSeeds(mBonus);
+    setBaseLevelReward(breakdown.baseRaw);
+    setPetBonusSeeds(breakdown.petBonusSeeds);
+    setSkillBonusSeeds(totalSkillBonus);
+    setMultiplierBonusSeeds(breakdown.multiplierBonusSeeds);
     setLevelSeeds(totalEarned);
     setLevelTimeLeft(timeLeft);
 
@@ -1375,17 +1461,20 @@ export default function GameplayScreen({
         seeds: totalEarned,
         timeLeft,
         tileSeedsCollected: collectedOnTiles,
-        baseLevelReward: baseRaw,
-        petBonusSeeds: pBonus,
-        skillBonusSeeds: sBonus + perfectBonus,
-        multiplierBonusSeeds: mBonus,
+        baseLevelReward: breakdown.baseRaw,
+        petBonusSeeds: breakdown.petBonusSeeds,
+        skillBonusSeeds: totalSkillBonus,
+        multiplierBonusSeeds: breakdown.multiplierBonusSeeds,
         eggFound: foundEgg,
+        isReplay: false,
+        feathersEarned: bonusFeathers,
+        eggDustSeeds: dustBonus,
       });
       setSeeds(gameStore.getSeeds());
     }, 550);
 
     endPhaseTimersRef.current.push(completeTimer);
-  }, [clearAllTimers, finalPet, has, hasSkinSkill, isDaily, triggerSkinSkill]);
+  }, [biome, clearAllTimers, dailyConfig, finalPet, has, hasSkinSkill, isDaily, triggerSkinSkill]);
 
   const executeTileStep = useCallback(
     (rawTile, allowSlide = true) => {
@@ -1488,6 +1577,7 @@ export default function GameplayScreen({
         if (tile.isFakeSafe) audio.fakeMinePop();
 
         if (hasShieldRef.current) {
+          minesHitInLevelRef.current += 1;
           const remainingHits = shieldHitsRef.current - 1;
           shieldHitsRef.current = remainingHits;
           setShieldHits(remainingHits);
@@ -1575,9 +1665,8 @@ export default function GameplayScreen({
       const pet = PETS.find((p) => p.id === finalPet);
       const buildings = gameStore.getBuildings();
       const playgroundLvl = buildings.playground || 0;
-      const petLevels = gameStore.getPetLevels();
-      const petLevel = pet ? petLevels[pet.id] || 1 : 1;
-      const abilityPower = (1 + playgroundLvl * 0.25) * (1 + (petLevel - 1) * 0.2);
+      const petLevel = pet ? gameStore.getPetLevel(pet.id) : 1;
+      const abilityPower = getPetAbilityPower(playgroundLvl, petLevel);
 
       if (!isBlindMutator && pet?.bonus === 'reveal_bonus' && Math.random() < pet.bonusVal * abilityPower) {
         if (finalPet === 'chick_ninja') triggerPetAnim('pet-bonus-shadow', 300);
@@ -1609,10 +1698,12 @@ export default function GameplayScreen({
 
       commitTiles(workingTiles);
 
-      const mult = newCombo >= 10 ? 2 : newCombo >= 6 ? 1.5 : newCombo >= 3 ? 1.2 : 1;
-      if (mult === 2 && comboMultRef.current < 2) {
+      const mult = newCombo >= 10 ? 1.8 : newCombo >= 6 ? 1.5 : newCombo >= 3 ? 1.2 : 1;
+      if (mult >= 1.8 && !comboAwardedInChainRef.current) {
+        comboAwardedInChainRef.current = true;
         gameStore.incrementAchievement('comboKing', 1);
       }
+      if (newCombo <= 1) comboAwardedInChainRef.current = false;
       comboMultRef.current = mult;
 
       if (pType) collectPowerup(pType);
@@ -1723,8 +1814,11 @@ export default function GameplayScreen({
   );
 
   const initLevel = useCallback(
-    (lvl, { resetRun = false } = {}) => {
+    (lvl, { resetRun = false, isReplay = false } = {}) => {
       clearAllTimers();
+      isReplayAttemptRef.current = isReplay;
+      minesHitInLevelRef.current = 0;
+      comboAwardedInChainRef.current = false;
 
       if (resetRun) {
         warpStepUsedRef.current = false;
@@ -1734,6 +1828,7 @@ export default function GameplayScreen({
         minesHitInRunRef.current = 0;
         runSeedsEarnedRef.current = 0;
         peekCountRef.current = 0;
+        clearedLevelsInRunRef.current = new Set();
         setMineSkipCharges(0);
         setRunSeedsEarned(0);
       }
@@ -1772,9 +1867,8 @@ export default function GameplayScreen({
       const buildings = gameStore.getBuildings();
       const pet = PETS.find((p) => p.id === activePetId);
       const playgroundLvl = buildings.playground || 0;
-      const petLevels = gameStore.getPetLevels();
-      const petLevel = pet ? petLevels[pet.id] || 1 : 1;
-      const abilityPower = (1 + playgroundLvl * 0.25) * (1 + (petLevel - 1) * 0.2);
+      const petLevel = pet ? gameStore.getPetLevel(pet.id) : 1;
+      const abilityPower = getPetAbilityPower(playgroundLvl, petLevel);
 
       let startTime = diff.timerMax;
       if (pet?.bonus === 'time_bonus') {
@@ -1783,14 +1877,14 @@ export default function GameplayScreen({
       }
 
       if (resetRun && pet?.bonus === 'mine_skip') {
-        const freq = Math.max(1, Math.round(pet.bonusVal / Math.max(1, abilityPower)));
-        if (lvl % freq === 0 || freq === 1) {
+        const freq = Math.max(2, Math.round(pet.bonusVal / Math.max(1, abilityPower)));
+        if (lvl % freq === 0) {
           mineSkipChargesRef.current = 1;
           setMineSkipCharges(1);
           triggerPetAnim('pet-bonus-bunn', 400);
         }
       } else if (!resetRun && pet?.bonus === 'mine_skip') {
-        const freq = Math.max(1, Math.round(pet.bonusVal / Math.max(1, abilityPower)));
+        const freq = Math.max(2, Math.round(pet.bonusVal / Math.max(1, abilityPower)));
         if (lvl > 0 && lvl % freq === 0) {
           mineSkipChargesRef.current += 1;
           setMineSkipCharges(mineSkipChargesRef.current);
@@ -1813,7 +1907,8 @@ export default function GameplayScreen({
         if (revealedAny) triggerPetAnim('pet-bonus-sparky', 400);
       }
 
-      if (playgroundLvl > 0 && Math.random() < Math.min(0.8, 0.1 * playgroundLvl)) {
+      const startPowerChance = getPlaygroundStartPowerupChance(playgroundLvl);
+      if (startPowerChance > 0 && Math.random() < startPowerChance) {
         const startPowerups = ['shield', 'slowmo', 'magnet'];
         const randomPower = startPowerups[Math.floor(Math.random() * startPowerups.length)];
         registerTimeout(() => {
@@ -1851,9 +1946,7 @@ export default function GameplayScreen({
       elapsedPlayMsRef.current = 0;
 
       if (!isDaily) {
-        if (lvl >= 5) gameStore.setAchievement('earlyBird');
-        if (lvl >= 10) gameStore.setAchievement('mineMaster');
-        if (lvl >= 20) gameStore.setAchievement('deepDigger');
+        gameStore.recordAchievementMax('earlyBird', lvl);
       }
 
       setActivePowerup(null);
@@ -2064,6 +2157,7 @@ export default function GameplayScreen({
       audio.peek();
       comboRef.current = 0;
       comboMultRef.current = 1;
+      comboAwardedInChainRef.current = false;
       setCombo(0);
 
       commitTiles(
@@ -2418,6 +2512,9 @@ export default function GameplayScreen({
           seeds={levelSeeds}
           timeLeft={levelTimeLeft}
           isDaily={isDaily}
+          isReplay={isReplayClear}
+          feathersEarned={feathersEarned}
+          eggDustSeeds={eggDustSeeds}
           skinId={finalSkin}
           tileSeedsCollected={tileSeedsCollected}
           baseLevelReward={baseLevelReward}
@@ -2426,8 +2523,8 @@ export default function GameplayScreen({
           multiplierBonusSeeds={multiplierBonusSeeds}
           eggFound={eggFound}
           onHome={onBack}
-          onReplay={() => initLevel(level, { resetRun: false })}
-          onNext={() => initLevel(level + 1, { resetRun: false })}
+          onReplay={() => initLevel(level, { resetRun: false, isReplay: true })}
+          onNext={() => initLevel(level + 1, { resetRun: false, isReplay: false })}
         />
       )}
 
